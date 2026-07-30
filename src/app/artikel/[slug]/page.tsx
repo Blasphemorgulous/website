@@ -67,9 +67,11 @@ export async function generateMetadata({
           images: [
             {
               url: coverImage,
+              secureUrl: coverImage,
               width: 1200,
               height: 630,
               alt: title,
+              type: "image/jpeg",
             },
           ],
           type: "article",
