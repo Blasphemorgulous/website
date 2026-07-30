@@ -57,25 +57,27 @@ function compressImageToBase64(file: File): Promise<string> {
   });
 }
 
-async function uploadToImgBB(base64Data: string): Promise<string> {
+async function uploadToCloudHost(base64Data: string): Promise<string> {
   try {
-    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, "");
+    const res = await fetch(base64Data);
+    const blob = await res.blob();
     const formData = new FormData();
-    formData.append("image", cleanBase64);
+    formData.append("reqtype", "fileupload");
+    formData.append("fileToUpload", blob, `cover-${Date.now()}.jpg`);
 
-    const res = await fetch("https://api.imgbb.com/1/upload?key=70f3f2d2b5ff8544b82d3345e6912304", {
+    const uploadRes = await fetch("https://catbox.moe/user/api.php", {
       method: "POST",
       body: formData,
     });
 
-    const data = await res.json();
-    if (data && data.data && data.data.url) {
-      return data.data.url; // Returns direct permanent https://i.ibb.co/.../cover.jpg
+    const url = await uploadRes.text();
+    if (url && url.startsWith("https://files.catbox.moe/")) {
+      return url.trim();
     }
   } catch (err) {
-    console.warn("ImgBB upload error:", err);
+    console.warn("Cloud image upload error:", err);
   }
-  return base64Data; // Fallback to base64 if network error
+  return base64Data;
 }
 
 export default function SubmitPage() {
@@ -152,7 +154,7 @@ export default function SubmitPage() {
       if (coverFile) {
         try {
           const compressed = await compressImageToBase64(coverFile);
-          coverImageURL = await uploadToImgBB(compressed);
+          coverImageURL = await uploadToCloudHost(compressed);
         } catch (imgError) {
           console.warn("Error processing cover image:", imgError);
         }
