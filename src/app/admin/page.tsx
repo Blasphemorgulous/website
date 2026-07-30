@@ -157,6 +157,28 @@ export default function AdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const triggerAutoDeploy = async () => {
+    try {
+      const token = process.env.NEXT_PUBLIC_GITHUB_PAT || localStorage.getItem("github_pat");
+      if (token) {
+        await fetch(
+          "https://api.github.com/repos/Blasphemorgulous/website/dispatches",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ event_type: "article_published" }),
+          }
+        );
+      }
+    } catch (err) {
+      console.error("Auto deploy trigger error:", err);
+    }
+  };
+
   const updateStatus = async (articleId: string, newStatus: ArticleStatus) => {
     try {
       const articleRef = doc(db, "articles", articleId);
@@ -168,10 +190,19 @@ export default function AdminPage() {
 
       await updateDoc(articleRef, updateData);
       setArticles((prev) => prev.filter((a) => a.id !== articleId));
-      showToast(
-        `Artikel berhasil diubah ke status: ${STATUS_LABELS[newStatus]}`,
-        "success"
-      );
+
+      if (newStatus === "published") {
+        triggerAutoDeploy();
+        showToast(
+          "Artikel diterbitkan! Auto-deploy metadata WA ke Firebase sedang berjalan (~30-40 detik).",
+          "success"
+        );
+      } else {
+        showToast(
+          `Artikel berhasil diubah ke status: ${STATUS_LABELS[newStatus]}`,
+          "success"
+        );
+      }
     } catch (error) {
       console.error("Error updating status:", error);
       showToast("Gagal mengubah status artikel.", "error");
@@ -294,8 +325,22 @@ export default function AdminPage() {
         <button
           className={`btn ${section === "collaborations" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSection("collaborations")}
+          style={{ marginRight: "0.5rem" }}
         >
           Mitra &amp; Kolaborasi
+        </button>
+        <button
+          className="btn btn-secondary"
+          onClick={() => {
+            triggerAutoDeploy();
+            showToast(
+              "Perintah Sync dikirim! GitHub Actions sedang memperbarui metadata WA ke Firebase (~30 detik).",
+              "success"
+            );
+          }}
+          title="Paksa update metadata WhatsApp di Firebase untuk semua artikel terbaru"
+        >
+          ⚡ Sync Metadata WA
         </button>
       </div>
 
