@@ -1825,6 +1825,44 @@ input, textarea, select {
   background: rgba(0, 0, 0, 0.4);
 }
 
+/* --- Article Cards & Cover Image Styling --- */
+.article-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.article-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary-light);
+  box-shadow: var(--shadow-md);
+}
+
+.article-card-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-bg-card-hover);
+  display: block;
+}
+
+.article-detail-cover {
+  width: 100%;
+  max-height: 450px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-xl);
+  background: var(--color-bg-card-hover);
+  display: block;
+}
+
 @media (max-width: 768px) {
   .filter-container {
     padding: 0 var(--space-md);
