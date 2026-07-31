@@ -253,34 +253,6 @@ export function ArticleContent({
           <span className="divider" />
           <span>{readTime} min baca</span>
         </div>
-
-        {/* Reddit-style Article Rating Bar */}
-        <div className="article-rating-bar">
-          <span className="rating-label">Rating Artikel:</span>
-          <div className="rating-controls">
-            <button
-              className={`vote-btn vote-up ${userArticleVote === "up" ? "active" : ""}`}
-              onClick={() => handleVoteArticle("up")}
-              title="Sukai / Upvote Artikel Ini"
-            >
-              ▲ Upvote
-            </button>
-            <span
-              className={`vote-score-pill ${
-                articleNetScore > 0 ? "positive" : articleNetScore < 0 ? "negative" : ""
-              }`}
-            >
-              {articleNetScore > 0 ? `+${articleNetScore}` : articleNetScore}
-            </span>
-            <button
-              className={`vote-btn vote-down ${userArticleVote === "down" ? "active" : ""}`}
-              onClick={() => handleVoteArticle("down")}
-              title="Kurang Suka / Downvote Artikel Ini"
-            >
-              ▼ Downvote
-            </button>
-          </div>
-        </div>
       </div>
 
       {article.coverImage && (
@@ -299,10 +271,26 @@ export function ArticleContent({
         </div>
       )}
 
-      {/* Share Buttons */}
+      {/* Share & Vote Buttons */}
       <div className="share-section">
-        <span className="share-label">Bagikan artikel ini:</span>
         <div className="share-buttons">
+          <button
+            className={`vote-btn vote-up ${userArticleVote === "up" ? "active" : ""}`}
+            onClick={() => handleVoteArticle("up")}
+            title="Upvote Artikel Ini"
+          >
+            ▲ Upvote
+          </button>
+          <button
+            className={`vote-btn vote-down ${userArticleVote === "down" ? "active" : ""}`}
+            onClick={() => handleVoteArticle("down")}
+            title="Downvote Artikel Ini"
+          >
+            ▼ Downvote
+          </button>
+
+          <span style={{ margin: "0 0.3rem", opacity: 0.3 }}>|</span>
+
           <button
             className="share-btn share-wa"
             onClick={handleShareWA}
