@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { getReadingTime } from "@/lib/utils";
 import { CommentSection } from "@/components/CommentSection";
+import { doc, updateDoc, increment } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 interface ArticleData {
   id: string;
@@ -15,6 +17,8 @@ interface ArticleData {
   coverImage: string;
   source: string;
   publishedAt: { seconds: number };
+  upvotes?: number;
+  downvotes?: number;
 }
 
 function parseInlineMarkdown(text: string): React.ReactNode[] {
@@ -82,12 +86,77 @@ export function ArticleContent({
   relatedArticles?: ArticleData[];
 }) {
   const [toastMessage, setToastMessage] = useState("");
+  const [upvotes, setUpvotes] = useState(article.upvotes || 0);
+  const [downvotes, setDownvotes] = useState(article.downvotes || 0);
+  const [userArticleVote, setUserArticleVote] = useState<"up" | "down" | null>(null);
 
   useEffect(() => {
     if (article?.title) {
       document.title = `${article.title} — Maharakyat`;
     }
   }, [article]);
+
+  useEffect(() => {
+    if (article?.id) {
+      try {
+        const saved = localStorage.getItem(`article_vote_${article.id}`);
+        if (saved === "up" || saved === "down") {
+          setUserArticleVote(saved);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  }, [article?.id]);
+
+  const handleVoteArticle = async (type: "up" | "down") => {
+    if (!article?.id) return;
+    const articleRef = doc(db, "articles", article.id);
+
+    try {
+      if (userArticleVote === type) {
+        // Undo vote
+        setUserArticleVote(null);
+        localStorage.removeItem(`article_vote_${article.id}`);
+        if (type === "up") setUpvotes((v) => Math.max(0, v - 1));
+        else setDownvotes((v) => Math.max(0, v - 1));
+
+        await updateDoc(articleRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(-1),
+        });
+      } else if (userArticleVote) {
+        // Switch vote
+        const prevVote = userArticleVote;
+        setUserArticleVote(type);
+        localStorage.setItem(`article_vote_${article.id}`, type);
+
+        if (type === "up") {
+          setUpvotes((v) => v + 1);
+          setDownvotes((v) => Math.max(0, v - 1));
+        } else {
+          setDownvotes((v) => v + 1);
+          setUpvotes((v) => Math.max(0, v - 1));
+        }
+
+        await updateDoc(articleRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(1),
+          [prevVote === "up" ? "upvotes" : "downvotes"]: increment(-1),
+        });
+      } else {
+        // New vote
+        setUserArticleVote(type);
+        localStorage.setItem(`article_vote_${article.id}`, type);
+        if (type === "up") setUpvotes((v) => v + 1);
+        else setDownvotes((v) => v + 1);
+
+        await updateDoc(articleRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(1),
+        });
+      }
+    } catch (err) {
+      console.error("Article vote error:", err);
+    }
+  };
 
   const formatDate = (timestamp: { seconds: number }) => {
     if (!timestamp) return "";
@@ -165,6 +234,8 @@ export function ArticleContent({
     });
   };
 
+  const articleNetScore = upvotes - downvotes;
+
   return (
     <article className="article-detail animate-fade-in">
       <div className="article-detail-header">
@@ -181,6 +252,34 @@ export function ArticleContent({
           <span>{formatDate(article.publishedAt)}</span>
           <span className="divider" />
           <span>{readTime} min baca</span>
+        </div>
+
+        {/* Reddit-style Article Rating Bar */}
+        <div className="article-rating-bar">
+          <span className="rating-label">Rating Artikel:</span>
+          <div className="rating-controls">
+            <button
+              className={`vote-btn vote-up ${userArticleVote === "up" ? "active" : ""}`}
+              onClick={() => handleVoteArticle("up")}
+              title="Sukai / Upvote Artikel Ini"
+            >
+              ▲ Upvote
+            </button>
+            <span
+              className={`vote-score-pill ${
+                articleNetScore > 0 ? "positive" : articleNetScore < 0 ? "negative" : ""
+              }`}
+            >
+              {articleNetScore > 0 ? `+${articleNetScore}` : articleNetScore}
+            </span>
+            <button
+              className={`vote-btn vote-down ${userArticleVote === "down" ? "active" : ""}`}
+              onClick={() => handleVoteArticle("down")}
+              title="Kurang Suka / Downvote Artikel Ini"
+            >
+              ▼ Downvote
+            </button>
+          </div>
         </div>
       </div>
 

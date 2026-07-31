@@ -1863,6 +1863,226 @@ input, textarea, select {
   display: block;
 }
 
+/* --- Article Rating Bar --- */
+.article-rating-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding: 0.5rem 0.8rem;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  width: fit-content;
+}
+
+.rating-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.rating-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.vote-btn {
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.vote-btn:hover {
+  background: var(--color-bg-card-hover);
+  color: var(--color-text);
+}
+
+.vote-btn.vote-up.active {
+  background: rgba(46, 204, 113, 0.15);
+  border-color: #2ecc71;
+  color: #2ecc71;
+}
+
+.vote-btn.vote-down.active {
+  background: rgba(231, 76, 60, 0.15);
+  border-color: #e74c3c;
+  color: #e74c3c;
+}
+
+.vote-score-pill {
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
+  color: var(--color-text-secondary);
+}
+
+.vote-score-pill.positive {
+  color: #2ecc71;
+}
+
+.vote-score-pill.negative {
+  color: #e74c3c;
+}
+
+/* --- Reddit-Style Comment Tree --- */
+.comment-section {
+  margin-top: var(--space-2xl);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--color-border);
+}
+
+.comment-title {
+  font-size: 1.25rem;
+  margin-bottom: var(--space-lg);
+  color: var(--color-text);
+}
+
+.comment-form {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.comment-tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.comment-node {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.comment-reply-node {
+  background: rgba(255, 255, 255, 0.02);
+  border: none;
+  border-left: 2px solid var(--color-primary-light);
+  border-radius: 0;
+  padding-left: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.comment-main {
+  display: flex;
+  gap: var(--space-md);
+}
+
+.comment-vote-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.comment-body-col {
+  flex: 1;
+}
+
+.comment-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.comment-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.comment-author {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.comment-time {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.comment-body-text {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  margin-bottom: 0.5rem;
+  white-space: pre-wrap;
+}
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.comment-action-btn {
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  transition: color var(--transition-fast);
+}
+
+.comment-action-btn:hover {
+  color: var(--color-primary-light);
+}
+
+.comment-thread-replies {
+  margin-left: 0.5rem;
+  padding-left: 0.8rem;
+  border-left: 2px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.comment-reply-form {
+  margin-top: 0.8rem;
+  padding: var(--space-md);
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.reply-header-label {
+  font-size: 0.8rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.reply-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 @media (max-width: 768px) {
   .filter-container {
     padding: 0 var(--space-md);

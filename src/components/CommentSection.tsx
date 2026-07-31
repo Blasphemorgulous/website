@@ -5,9 +5,11 @@ import {
   collection,
   query,
   where,
-  orderBy,
   onSnapshot,
   addDoc,
+  updateDoc,
+  doc,
+  increment,
   Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -16,8 +18,11 @@ import { useAuth } from "@/lib/AuthContext";
 interface CommentItem {
   id: string;
   articleSlug: string;
+  parentId?: string | null;
   author: string;
   body: string;
+  upvotes?: number;
+  downvotes?: number;
   createdAt: { seconds: number };
 }
 
@@ -26,17 +31,58 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Form states for new top-level comment
   const [author, setAuthor] = useState("");
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  // Reply target ID & state
+  const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
+  const [replyAuthor, setReplyAuthor] = useState("");
+  const [replyBody, setReplyBody] = useState("");
+  const [replySubmitting, setReplySubmitting] = useState(false);
+
+  // User votes tracking from localStorage
+  const [userVotes, setUserVotes] = useState<Record<string, "up" | "down">>({});
+
   // Pre-fill name if logged in
   useEffect(() => {
-    if (profile?.name && !author) {
-      setAuthor(profile.name);
+    if (profile?.name) {
+      if (!author) setAuthor(profile.name);
+      if (!replyAuthor) setReplyAuthor(profile.name);
     }
   }, [profile]);
+
+  // Load user comment votes from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("comment_votes");
+      if (saved) {
+        setUserVotes(JSON.parse(saved));
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }, []);
+
+  // Save votes to localStorage
+  const saveVoteState = (commentId: string, voteType: "up" | "down" | null) => {
+    setUserVotes((prev) => {
+      const updated = { ...prev };
+      if (voteType === null) {
+        delete updated[commentId];
+      } else {
+        updated[commentId] = voteType;
+      }
+      try {
+        localStorage.setItem("comment_votes", JSON.stringify(updated));
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+  };
 
   // Realtime comments listener
   useEffect(() => {
@@ -50,9 +96,9 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const items = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
+        const items = snapshot.docs.map((docSnap) => ({
+          id: docSnap.id,
+          ...docSnap.data(),
         })) as CommentItem[];
 
         // Sort client-side by createdAt descending (newest first)
@@ -74,7 +120,8 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     return () => unsubscribe();
   }, [articleSlug]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Submit top-level comment
+  const handleSubmitTopComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!author.trim() || !body.trim()) {
       setError("Mohon isi nama dan komentar.");
@@ -87,8 +134,11 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     try {
       await addDoc(collection(db, "comments"), {
         articleSlug,
+        parentId: null,
         author: author.trim(),
         body: body.trim(),
+        upvotes: 0,
+        downvotes: 0,
         createdAt: Timestamp.now(),
       });
       setBody("");
@@ -97,6 +147,63 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
       setError("Gagal mengirim komentar. Coba lagi.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // Submit reply comment
+  const handleSubmitReply = async (e: React.FormEvent, parentId: string) => {
+    e.preventDefault();
+    if (!replyAuthor.trim() || !replyBody.trim()) return;
+
+    setReplySubmitting(true);
+
+    try {
+      await addDoc(collection(db, "comments"), {
+        articleSlug,
+        parentId,
+        author: replyAuthor.trim(),
+        body: replyBody.trim(),
+        upvotes: 0,
+        downvotes: 0,
+        createdAt: Timestamp.now(),
+      });
+      setReplyBody("");
+      setReplyTargetId(null);
+    } catch (err) {
+      console.error("Error posting reply:", err);
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
+
+  // Upvote / Downvote handler for comment
+  const handleVoteComment = async (commentId: string, type: "up" | "down") => {
+    const currentVote = userVotes[commentId];
+    const commentRef = doc(db, "comments", commentId);
+
+    try {
+      if (currentVote === type) {
+        // Undo vote
+        saveVoteState(commentId, null);
+        await updateDoc(commentRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(-1),
+        });
+      } else if (currentVote) {
+        // Switch vote (e.g. from down to up)
+        saveVoteState(commentId, type);
+        await updateDoc(commentRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(1),
+          [currentVote === "up" ? "upvotes" : "downvotes"]: increment(-1),
+        });
+      } else {
+        // New vote
+        saveVoteState(commentId, type);
+        await updateDoc(commentRef, {
+          [type === "up" ? "upvotes" : "downvotes"]: increment(1),
+        });
+      }
+    } catch (err) {
+      console.error("Comment vote error:", err);
     }
   };
 
@@ -117,14 +224,151 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     });
   };
 
+  // Group comments into parent-child tree
+  const topLevelComments = comments.filter((c) => !c.parentId);
+
+  const getRepliesFor = (parentId: string) => {
+    return comments
+      .filter((c) => c.parentId === parentId)
+      .sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0)); // Oldest replies first in tree
+  };
+
+  // Single Comment Node Component
+  const renderCommentNode = (comment: CommentItem, isReply = false) => {
+    const replies = getRepliesFor(comment.id);
+    const score = (comment.upvotes || 0) - (comment.downvotes || 0);
+    const userVote = userVotes[comment.id];
+    const isReplying = replyTargetId === comment.id;
+
+    return (
+      <div
+        key={comment.id}
+        className={`comment-node ${isReply ? "comment-reply-node" : ""}`}
+      >
+        <div className="comment-main">
+          {/* Vote Column */}
+          <div className="comment-vote-col">
+            <button
+              className={`vote-btn vote-up ${userVote === "up" ? "active" : ""}`}
+              onClick={() => handleVoteComment(comment.id, "up")}
+              title="Upvote komentar"
+            >
+              ▲
+            </button>
+            <span
+              className={`vote-score ${
+                score > 0 ? "positive" : score < 0 ? "negative" : ""
+              }`}
+            >
+              {score > 0 ? `+${score}` : score}
+            </span>
+            <button
+              className={`vote-btn vote-down ${userVote === "down" ? "active" : ""}`}
+              onClick={() => handleVoteComment(comment.id, "down")}
+              title="Downvote komentar"
+            >
+              ▼
+            </button>
+          </div>
+
+          {/* Content Column */}
+          <div className="comment-body-col">
+            <div className="comment-header">
+              <div className="comment-avatar">
+                {comment.author.charAt(0).toUpperCase() || "A"}
+              </div>
+              <span className="comment-author">{comment.author}</span>
+              <span className="comment-time">
+                {formatRelativeTime(comment.createdAt)}
+              </span>
+            </div>
+
+            <p className="comment-body-text">{comment.body}</p>
+
+            {/* Actions Bar */}
+            <div className="comment-actions">
+              <button
+                className="comment-action-btn"
+                onClick={() => {
+                  if (isReplying) {
+                    setReplyTargetId(null);
+                  } else {
+                    setReplyTargetId(comment.id);
+                  }
+                }}
+              >
+                💬 Balas
+              </button>
+            </div>
+
+            {/* Inline Reply Form */}
+            {isReplying && (
+              <form
+                onSubmit={(e) => handleSubmitReply(e, comment.id)}
+                className="comment-reply-form animate-fade-in"
+              >
+                <div className="reply-header-label">
+                  Membalas <strong>@{comment.author}</strong>
+                </div>
+                <div className="form-group">
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Nama kamu..."
+                    value={replyAuthor}
+                    onChange={(e) => setReplyAuthor(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <textarea
+                    className="form-textarea"
+                    placeholder={`Tulis balasan untuk ${comment.author}...`}
+                    rows={2}
+                    value={replyBody}
+                    onChange={(e) => setReplyBody(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="reply-form-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setReplyTargetId(null)}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={replySubmitting}
+                  >
+                    {replySubmitting ? "Mengirim..." : "Kirim Balasan"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+
+        {/* Nested Child Replies List (Reddit Style Thread Line) */}
+        {replies.length > 0 && (
+          <div className="comment-thread-replies">
+            {replies.map((reply) => renderCommentNode(reply, true))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <section className="comment-section">
       <h3 className="comment-title">
-        💬 Komentar ({comments.length})
+        💬 Diskusi &amp; Komentar ({comments.length})
       </h3>
 
-      {/* Form Tambah Komentar */}
-      <form onSubmit={handleSubmit} className="comment-form">
+      {/* Form Tambah Komentar Utama */}
+      <form onSubmit={handleSubmitTopComment} className="comment-form">
         <div className="form-group">
           <input
             type="text"
@@ -158,7 +402,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
         </button>
       </form>
 
-      {/* List Komentar */}
+      {/* List Komentar (Reddit Style) */}
       {loading ? (
         <div style={{ textAlign: "center", padding: "1.5rem" }}>
           <div className="spinner" style={{ width: 24, height: 24, margin: "0 auto" }} />
@@ -168,23 +412,8 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
           <p>Belum ada komentar. Jadilah yang pertama berkomentar!</p>
         </div>
       ) : (
-        <div className="comment-list">
-          {comments.map((item) => (
-            <div key={item.id} className="comment-item">
-              <div className="comment-avatar">
-                {item.author.charAt(0).toUpperCase() || "A"}
-              </div>
-              <div className="comment-content">
-                <div className="comment-header">
-                  <span className="comment-author">{item.author}</span>
-                  <span className="comment-time">
-                    {formatRelativeTime(item.createdAt)}
-                  </span>
-                </div>
-                <p className="comment-body-text">{item.body}</p>
-              </div>
-            </div>
-          ))}
+        <div className="comment-tree-list">
+          {topLevelComments.map((comment) => renderCommentNode(comment))}
         </div>
       )}
     </section>
