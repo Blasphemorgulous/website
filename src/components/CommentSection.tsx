@@ -297,7 +297,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
                   }
                 }}
               >
-                💬 Balas
+                Balas
               </button>
             </div>
 
