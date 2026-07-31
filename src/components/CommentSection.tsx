@@ -44,8 +44,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
 
     const q = query(
       collection(db, "comments"),
-      where("articleSlug", "==", articleSlug),
-      orderBy("createdAt", "desc")
+      where("articleSlug", "==", articleSlug)
     );
 
     const unsubscribe = onSnapshot(
@@ -55,6 +54,14 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
           id: doc.id,
           ...doc.data(),
         })) as CommentItem[];
+
+        // Sort client-side by createdAt descending (newest first)
+        items.sort((a, b) => {
+          const timeA = a.createdAt?.seconds || 0;
+          const timeB = b.createdAt?.seconds || 0;
+          return timeB - timeA;
+        });
+
         setComments(items);
         setLoading(false);
       },
