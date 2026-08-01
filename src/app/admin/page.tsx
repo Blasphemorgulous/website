@@ -80,12 +80,28 @@ function compressImageToBase64(file: File): Promise<string> {
   });
 }
 
+interface EventAdminItem {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  gmapsUrl?: string;
+  partnerName?: string;
+  description: string;
+  coverImage?: string;
+  author: string;
+  status: "pending" | "published" | "rejected";
+  createdAt?: { seconds: number };
+}
+
 export default function AdminPage() {
   const { user, profile, loading } = useAuth();
   const router = useRouter();
 
-  const [section, setSection] = useState<"articles" | "collaborations">("articles");
+  const [section, setSection] = useState<"articles" | "collaborations" | "events">("articles");
   const [articles, setArticles] = useState<Article[]>([]);
+  const [eventsList, setEventsList] = useState<EventAdminItem[]>([]);
   const [fetching, setFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<ArticleStatus>("pending");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -143,14 +159,61 @@ export default function AdminPage() {
     }
   };
 
+  const fetchEvents = async () => {
+    setFetching(true);
+    try {
+      const snap = await getDocs(collection(db, "events"));
+      const data = snap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      })) as EventAdminItem[];
+      data.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      setEventsList(data);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+    } finally {
+      setFetching(false);
+    }
+  };
+
   useEffect(() => {
     if (profile?.role !== "editor") return;
     if (section === "articles") {
       fetchArticles();
-    } else {
+    } else if (section === "collaborations") {
       fetchCollaborators();
+    } else if (section === "events") {
+      fetchEvents();
     }
   }, [activeTab, profile, section]);
+
+  const handleApproveEvent = async (eventId: string) => {
+    try {
+      await updateDoc(doc(db, "events", eventId), {
+        status: "published",
+      });
+      setEventsList((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, status: "published" } : ev))
+      );
+      showToast("Jadwal Kegiatan berhasil diterbitkan!", "success");
+      triggerAutoDeploy();
+    } catch (err) {
+      console.error("Error approving event:", err);
+      showToast("Gagal menerbitkan kegiatan.", "error");
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    if (!window.confirm("Hapus jadwal kegiatan ini?")) return;
+    try {
+      await deleteDoc(doc(db, "events", eventId));
+      setEventsList((prev) => prev.filter((ev) => ev.id !== eventId));
+      showToast("Jadwal Kegiatan berhasil dihapus.", "success");
+    } catch (err) {
+      console.error("Error deleting event:", err);
+      showToast("Gagal menghapus kegiatan.", "error");
+    }
+  };
 
   const showToast = (message: string, type: string) => {
     setToast({ message, type });
@@ -358,6 +421,13 @@ export default function AdminPage() {
           Mitra &amp; Kolaborasi
         </button>
         <button
+          className={`btn ${section === "events" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSection("events")}
+          style={{ marginRight: "0.5rem" }}
+        >
+          📅 Kelola Kegiatan
+        </button>
+        <button
           className="btn btn-secondary"
           onClick={() => setShowTokenModal(true)}
           style={{ marginRight: "0.5rem" }}
@@ -386,104 +456,30 @@ export default function AdminPage() {
                 onClick={() => setActiveTab(tab)}
               >
                 {STATUS_LABELS[tab]}
-                {tab === "pending" && articles.length > 0 && activeTab === tab && (
-                  <span className="badge">{articles.length}</span>
-                )}
               </button>
             ))}
           </div>
 
           {fetching ? (
-            <div className="loading-page">
-              <div className="spinner" />
+            <div style={{ textAlign: "center", padding: "2rem" }}>
+              <div className="spinner" style={{ margin: "0 auto" }} />
             </div>
           ) : articles.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon">📋</div>
-              <h3>Tidak Ada Artikel</h3>
-              <p>
-                Tidak ada artikel dengan status &ldquo;{STATUS_LABELS[activeTab]}
-                &rdquo; saat ini.
-              </p>
+            <div className="admin-empty">
+              <p>Tidak ada artikel dalam status ini.</p>
             </div>
           ) : (
             <div className="admin-article-list">
-              {articles.map((article) => (
-                <div key={article.id} className="admin-article-item">
-                  <div className="admin-article-content">
-                    <h3 className="admin-article-title">{article.title}</h3>
-                    <div className="admin-article-meta">
-                      <span>{article.author}</span>
-                      <span>•</span>
-                      <span>{article.category}</span>
-                      <span>•</span>
-                      <span>{formatDate(article.submittedAt)}</span>
-                      <span className={`status-badge ${STATUS_CLASSES[article.status]}`}>
-                        {STATUS_LABELS[article.status]}
-                      </span>
-                    </div>
-
-                    {expandedId === article.id && (
-                      <div
-                        style={{
-                          marginTop: "1rem",
-                          padding: "1rem",
-                          background: "var(--color-bg-elevated)",
-                          borderRadius: "var(--radius-md)",
-                          fontSize: "0.9rem",
-                          lineHeight: "1.7",
-                          color: "var(--color-text-secondary)",
-                          maxHeight: "300px",
-                          overflowY: "auto",
-                          whiteSpace: "pre-wrap",
-                        }}
-                      >
-                        {article.body}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="admin-article-actions">
-                    <button
-                      className="btn btn-secondary btn-sm"
+              {articles.map((article) => {
+                const isExpanded = expandedId === article.id;
+                return (
+                  <div key={article.id} className="admin-article-item">
+                    <div
+                      className="admin-article-header"
                       onClick={() =>
-                        setExpandedId(
-                          expandedId === article.id ? null : article.id
-                        )
+                        setExpandedId(isExpanded ? null : article.id)
                       }
                     >
-                      {expandedId === article.id ? "Tutup" : "Preview"}
-                    </button>
-                    {activeTab === "pending" && (
-                      <>
-                        <button
-                          className="btn btn-success btn-sm"
-                          onClick={() => updateStatus(article.id, "published")}
-                        >
-                          Terbitkan
-                        </button>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() =>
-                            updateStatus(article.id, "needs_revision")
-                          }
-                        >
-                          Revisi
-                        </button>
-                        <button
-                          className="btn btn-danger btn-sm"
-                          onClick={() => updateStatus(article.id, "rejected")}
-                        >
-                          Tolak
-                        </button>
-                      </>
-                    )}
-                    {activeTab === "needs_revision" && (
-                      <button
-                        className="btn btn-success btn-sm"
-                        onClick={() => updateStatus(article.id, "published")}
-                      >
-                        Terbitkan
                       </button>
                     )}
                     {activeTab === "rejected" && (

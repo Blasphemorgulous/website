@@ -10,6 +10,8 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { getReadingTime, cleanExcerpt } from "@/lib/utils";
+import { EventCard } from "@/components/EventCard";
+import { EventModal, EventItem } from "@/components/EventModal";
 
 interface Article {
   id: string;
@@ -39,31 +41,60 @@ const CATEGORIES = [
 
 export default function HomePage() {
   const [articles, setArticles] = useState<Article[]>([]);
+  const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("Semua");
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
 
+  // Fetch articles & events
   useEffect(() => {
-    const fetchArticles = async () => {
+    const fetchData = async () => {
       try {
-        const q = query(
+        // Articles
+        const qArticles = query(
           collection(db, "articles"),
           where("status", "==", "published"),
           orderBy("publishedAt", "desc")
         );
-        const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((doc) => ({
+        const snapArticles = await getDocs(qArticles);
+        const articleData = snapArticles.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
         })) as Article[];
-        setArticles(data);
+        setArticles(articleData);
+
+        // Events
+        const qEvents = query(
+          collection(db, "events"),
+          where("status", "==", "published")
+        );
+        const snapEvents = await getDocs(qEvents);
+        const eventData = snapEvents.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        })) as EventItem[];
+
+        // Sort events client-side by date descending
+        eventData.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+        setEvents(eventData);
+
+        // Check URL query param for shared event ?event=ID
+        if (typeof window !== "undefined") {
+          const urlParams = new URLSearchParams(window.location.search);
+          const eventId = urlParams.get("event");
+          if (eventId) {
+            const found = eventData.find((e) => e.id === eventId);
+            if (found) setSelectedEvent(found);
+          }
+        }
       } catch (error) {
-        console.error("Error fetching articles:", error);
+        console.error("Error fetching homepage data:", error);
       } finally {
         setLoading(false);
       }
     };
-    fetchArticles();
+    fetchData();
   }, []);
 
   const formatDate = (timestamp: { seconds: number }) => {
@@ -89,12 +120,33 @@ export default function HomePage() {
   return (
     <>
       <section className="page-hero">
-        <h1>Suara Rakyat, Tulisan Kolektif</h1>
+        <h1>Suara Rakyat, Tulisan &amp; Agenda Kolektif</h1>
         <p>
-          Artikel, opini, dan analisis dari kontributor Maharakyat — ditulis
-          oleh rakyat, untuk rakyat.
+          Artikel, opini, analisis, serta jadwal kegiatan dari komunitas Maharakyat — ditulis oleh rakyat, untuk rakyat.
         </p>
       </section>
+
+      {/* Agenda & Jadwal Kegiatan Mendatang Section */}
+      {events.length > 0 && (
+        <section className="agenda-section">
+          <div className="agenda-header">
+            <h2>📅 Agenda &amp; Jadwal Kegiatan</h2>
+            <span className="agenda-subtitle">
+              Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP
+            </span>
+          </div>
+
+          <div className="events-grid">
+            {events.map((eventItem) => (
+              <EventCard
+                key={eventItem.id}
+                event={eventItem}
+                onClick={(item) => setSelectedEvent(item)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Filter & Search Bar */}
       <div className="filter-container">
@@ -186,6 +238,12 @@ export default function HomePage() {
           })}
         </section>
       )}
+
+      {/* Instagram-style Event Detail Modal */}
+      <EventModal
+        event={selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+      />
     </>
   );
 }

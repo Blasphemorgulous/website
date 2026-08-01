@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Image from "next/image";
-import { collection, addDoc, Timestamp } from "firebase/firestore";
+import { collection, addDoc, getDocs, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
 import { cleanExcerpt } from "@/lib/utils";
@@ -85,6 +84,9 @@ export default function SubmitPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
+  const [submitType, setSubmitType] = useState<"article" | "event">("article");
+
+  // Common & Article states
   const [author, setAuthor] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
@@ -92,6 +94,16 @@ export default function SubmitPage() {
   const [source, setSource] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>("");
+
+  // Event specific states
+  const [eventDate, setEventDate] = useState("");
+  const [eventTime, setEventTime] = useState("");
+  const [eventLocation, setEventLocation] = useState("");
+  const [gmapsUrl, setGmapsUrl] = useState("");
+  const [partnerName, setPartnerName] = useState("");
+  const [eventDescription, setEventDescription] = useState("");
+
+  const [partnersList, setPartnersList] = useState<{ id: string; name: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: string } | null>(null);
 
@@ -101,6 +113,20 @@ export default function SubmitPage() {
       setAuthor(profile.name);
     }
   }, [profile]);
+
+  // Fetch partners list for event partner tag option
+  useEffect(() => {
+    async function fetchPartners() {
+      try {
+        const snap = await getDocs(collection(db, "collaborators"));
+        const list = snap.docs.map((d) => ({ id: d.id, name: d.data().name as string }));
+        setPartnersList(list);
+      } catch (err) {
+        console.error("Error fetching partners:", err);
+      }
+    }
+    fetchPartners();
+  }, []);
 
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -138,7 +164,8 @@ export default function SubmitPage() {
     }, 0);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // Submit Article
+  const handleSubmitArticle = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!author.trim() || !title.trim() || !category || !body.trim()) {
@@ -178,221 +205,448 @@ export default function SubmitPage() {
         publishedAt: null,
       });
 
-      showToast("Artikel berhasil dikirim! Menunggu tinjauan editor.", "success");
+      showToast(
+        "Artikel kamu berhasil dikirim! Redaksi akan meninjau sebelum dipublikasikan.",
+        "success"
+      );
+
       setTitle("");
       setCategory("");
       setBody("");
       setSource("");
       setCoverFile(null);
       setCoverPreview("");
-    } catch (error: unknown) {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (error) {
       console.error("Error submitting article:", error);
-      const errMsg = error instanceof Error ? error.message : "Silakan coba lagi.";
-      showToast(`Gagal mengirim artikel: ${errMsg}`, "error");
+      showToast("Gagal mengirim artikel. Coba lagi nanti.", "error");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Submit Event / Jadwal Kegiatan
+  const handleSubmitEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!author.trim() || !title.trim() || !eventDate || !eventTime || !eventLocation.trim() || !eventDescription.trim()) {
+      showToast("Mohon lengkapi Judul, Tanggal, Jam, Lokasi, dan Keterangan Kegiatan.", "error");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      let coverImageURL = "";
+
+      if (coverFile) {
+        try {
+          const compressed = await compressImageToBase64(coverFile);
+          coverImageURL = await uploadToCloudHost(compressed);
+        } catch (imgError) {
+          console.warn("Error processing cover image:", imgError);
+        }
+      }
+
+      await addDoc(collection(db, "events"), {
+        title: title.trim(),
+        date: eventDate,
+        time: eventTime.trim(),
+        location: eventLocation.trim(),
+        gmapsUrl: gmapsUrl.trim(),
+        partnerName: partnerName.trim(),
+        description: eventDescription.trim(),
+        coverImage: coverImageURL,
+        author: author.trim(),
+        authorUid: profile?.uid || "",
+        status: "pending",
+        createdAt: Timestamp.now(),
+      });
+
+      showToast(
+        "Posting Jadwal Kegiatan berhasil dikirim! Redaksi akan meninjau sebelum ditayangkan di beranda.",
+        "success"
+      );
+
+      setTitle("");
+      setEventDate("");
+      setEventTime("");
+      setEventLocation("");
+      setGmapsUrl("");
+      setPartnerName("");
+      setEventDescription("");
+      setCoverFile(null);
+      setCoverPreview("");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (error) {
+      console.error("Error submitting event:", error);
+      showToast("Gagal mengirim postingan kegiatan. Coba lagi.", "error");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="form-page animate-fade-in">
-      <h1>Tulis Artikel</h1>
-      <p className="form-subtitle">
-        Kirim artikelmu untuk ditinjau oleh tim redaksi Maharakyat. Tidak perlu daftar akun.
-      </p>
+    <div className="submit-page animate-fade-in">
+      <div className="submit-header">
+        <h1>Kirim Tulisan atau Jadwal Kegiatan</h1>
+        <p className="submit-subtitle">
+          Bagikan karya, opini, atau posting jadwal kegiatan komunitasmu untuk masyarakat Indonesia.
+        </p>
+      </div>
 
-      <form onSubmit={handleSubmit}>
-        {/* Nama Penulis */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="author">
-            Nama Penulis
-          </label>
-          <input
-            id="author"
-            type="text"
-            className="form-input"
-            placeholder="Nama kamu..."
-            value={author}
-            onChange={(e) => setAuthor(e.target.value)}
-            required
-          />
-        </div>
+      {/* Submit Type Selector Tabs */}
+      <div className="submit-type-tabs" style={{ display: "flex", gap: "0.8rem", marginBottom: "1.5rem" }}>
+        <button
+          type="button"
+          className={`btn ${submitType === "article" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSubmitType("article")}
+          style={{ flex: 1 }}
+        >
+          📝 Tulis Artikel
+        </button>
+        <button
+          type="button"
+          className={`btn ${submitType === "event" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSubmitType("event")}
+          style={{ flex: 1 }}
+        >
+          📅 Posting Jadwal Kegiatan
+        </button>
+      </div>
 
-        {/* Judul */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="title">
-            Judul Artikel
-          </label>
-          <input
-            id="title"
-            type="text"
-            className="form-input"
-            placeholder="Judul yang menarik perhatian..."
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-        </div>
-
-        {/* Kategori */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="category">
-            Kategori
-          </label>
-          <select
-            id="category"
-            className="form-select"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            required
-          >
-            <option value="">Pilih kategori...</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Cover Image */}
-        <div className="form-group">
-          <label className="form-label">Gambar Cover (opsional)</label>
-          <label className="form-file-upload" htmlFor="cover-image-input">
-            {coverPreview ? (
-              <img
-                src={coverPreview}
-                alt="Preview Cover"
-                className="form-file-preview"
-              />
-            ) : (
-              <>
-                <div className="form-file-upload-icon">🖼️</div>
-                <p className="form-file-upload-text">Ketuk untuk upload gambar cover</p>
-                <p className="form-file-upload-subtext">Rasio 16:9 (Mendatar / Landscape)</p>
-              </>
-            )}
-          </label>
-          <p className="form-hint" style={{ marginTop: "0.5rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
-            Saran ukuran: Gunakan gambar <strong>mendatar (16:9)</strong> dengan ukuran disarankan <strong>1200 x 675 piksel</strong> agar tampil pas dan tidak terpotong di beranda maupun preview WhatsApp.
-          </p>
-          <input
-            id="cover-image-input"
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleCoverChange}
-            style={{ display: "none" }}
-          />
-        </div>
-
-        {/* Isi Artikel */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="body">
-            Isi Artikel
-          </label>
-
-          {/* Insite Formatting Toolbar */}
-          <div className="editor-toolbar">
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("**", "**")}
-              title="Tebal (Bold)"
-            >
-              <strong>B</strong>
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("*", "*")}
-              title="Miring (Italic)"
-            >
-              <em>I</em>
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("\n\n## ", "\n")}
-              title="Judul Sub-Bab (H2)"
-            >
-              H2
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("\n\n### ", "\n")}
-              title="Sub-Judul (H3)"
-            >
-              H3
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("\n\n> ", "\n")}
-              title="Kutipan (Quote)"
-            >
-              Quote
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("\n\n- ", "\n- ")}
-              title="Daftar Poin (List)"
-            >
-              List
-            </button>
-            <button
-              type="button"
-              className="toolbar-btn"
-              onClick={() => insertFormat("[", "](https://)")}
-              title="Tautan Link"
-            >
-              Link
-            </button>
+      {submitType === "article" ? (
+        /* FORM ARTIKEL */
+        <form onSubmit={handleSubmitArticle} className="submit-form">
+          {/* Penulis */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="author">
+              Nama Penulis / Kontributor
+            </label>
+            <input
+              id="author"
+              type="text"
+              className="form-input"
+              placeholder="Nama kamu..."
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              required
+            />
           </div>
 
-          <textarea
-            id="body"
-            ref={bodyRef}
-            className="form-textarea"
-            placeholder="Tulis isi artikelmu di sini..."
-            rows={12}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            required
-          />
-        </div>
+          {/* Judul */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="title">
+              Judul Artikel
+            </label>
+            <input
+              id="title"
+              type="text"
+              className="form-input"
+              placeholder="Judul yang menarik perhatian..."
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+          </div>
 
-        {/* Sumber */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="source">
-            Sumber (opsional)
-          </label>
-          <input
-            id="source"
-            type="text"
-            className="form-input"
-            placeholder="URL atau referensi sumber..."
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-          />
-        </div>
+          {/* Kategori */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="category">
+              Kategori
+            </label>
+            <select
+              id="category"
+              className="form-select"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              required
+            >
+              <option value="">Pilih kategori...</option>
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <button
-          type="submit"
-          className="btn btn-primary btn-full"
-          disabled={submitting}
-        >
-          {submitting ? (
-            <>
-              <div className="spinner" /> Mengirim...
-            </>
-          ) : (
-            "Kirim Artikel"
-          )}
-        </button>
-      </form>
+          {/* Cover Image */}
+          <div className="form-group">
+            <label className="form-label">Gambar Cover (opsional)</label>
+            <label className="form-file-upload" htmlFor="cover-image-input">
+              {coverPreview ? (
+                <img
+                  src={coverPreview}
+                  alt="Preview Cover"
+                  className="form-file-preview"
+                />
+              ) : (
+                <>
+                  <div className="form-file-upload-icon">🖼️</div>
+                  <p className="form-file-upload-text">Ketuk untuk upload gambar cover</p>
+                  <p className="form-file-upload-subtext">Rasio 16:9 (Mendatar / Landscape)</p>
+                </>
+              )}
+            </label>
+            <p className="form-hint" style={{ marginTop: "0.5rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
+              Saran ukuran: Gunakan gambar <strong>mendatar (16:9)</strong> dengan ukuran disarankan <strong>1200 x 675 piksel</strong> agar tampil pas dan tidak terpotong di beranda maupun preview WhatsApp.
+            </p>
+            <input
+              id="cover-image-input"
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleCoverChange}
+              style={{ display: "none" }}
+            />
+          </div>
+
+          {/* Isi Artikel */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="body">
+              Isi Artikel
+            </label>
+            <div className="markdown-toolbar">
+              <button type="button" onClick={() => insertFormat("**", "**")} title="Tebal"><b>B</b></button>
+              <button type="button" onClick={() => insertFormat("*", "*")} title="Miring"><i>I</i></button>
+              <button type="button" onClick={() => insertFormat("## ")} title="Judul Sub-Bab">H2</button>
+              <button type="button" onClick={() => insertFormat("### ")} title="Judul Sub-Bab 2">H3</button>
+              <button type="button" onClick={() => insertFormat("> ")} title="Kutipan">Quote</button>
+              <button type="button" onClick={() => insertFormat("- ")} title="Daftar List">List</button>
+              <button type="button" onClick={() => insertFormat("[Teks Link](https://", ")")} title="Sisipkan Link">Link</button>
+            </div>
+            <textarea
+              id="body"
+              ref={bodyRef}
+              className="form-textarea"
+              placeholder="Tuliskan gagasan, opini, atau analisismu di sini..."
+              rows={12}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Sumber */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="source">
+              Sumber (opsional)
+            </label>
+            <input
+              id="source"
+              type="text"
+              className="form-input"
+              placeholder="URL atau referensi sumber..."
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-full"
+            disabled={submitting}
+          >
+            {submitting ? (
+              <>
+                <div className="spinner" /> Mengirim Artikel...
+              </>
+            ) : (
+              "Kirim Artikel"
+            )}
+          </button>
+        </form>
+      ) : (
+        /* FORM JADWAL KEGIATAN */
+        <form onSubmit={handleSubmitEvent} className="submit-form">
+          {/* Pengirim */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="event-author">
+              Nama Pengirim / Penanggung Jawab
+            </label>
+            <input
+              id="event-author"
+              type="text"
+              className="form-input"
+              placeholder="Nama kamu..."
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Judul Kegiatan */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="event-title">
+              Judul Kegiatan / Acara
+            </label>
+            <input
+              id="event-title"
+              type="text"
+              className="form-input"
+              placeholder="Misal: Diskusi Publik, Kerja Bakti, Lokakarya..."
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Tanggal & Waktu */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+            <div className="form-group">
+              <label className="form-label" htmlFor="event-date">
+                Tanggal Kegiatan
+              </label>
+              <input
+                id="event-date"
+                type="date"
+                className="form-input"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="event-time">
+                Waktu / Jam
+              </label>
+              <input
+                id="event-time"
+                type="text"
+                className="form-input"
+                placeholder="Misal: 14:00 - 17:00 WIB"
+                value={eventTime}
+                onChange={(e) => setEventTime(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          {/* Lokasi & Google Maps */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="event-location">
+              Nama Tempat / Lokasi
+            </label>
+            <input
+              id="event-location"
+              type="text"
+              className="form-input"
+              placeholder="Misal: Gedung Indonesia Menggugat, Bandung"
+              value={eventLocation}
+              onChange={(e) => setEventLocation(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="gmaps-url">
+              Link Google Maps (Dapat diklik pembaca)
+            </label>
+            <input
+              id="gmaps-url"
+              type="url"
+              className="form-input"
+              placeholder="https://maps.app.goo.gl/... atau https://google.com/maps/..."
+              value={gmapsUrl}
+              onChange={(e) => setGmapsUrl(e.target.value)}
+            />
+            <p className="form-hint" style={{ marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
+              💡 Buka aplikasi Google Maps → cari lokasi → klik &ldquo;Bagikan&rdquo; → salin link dan tempel di sini.
+            </p>
+          </div>
+
+          {/* Mitra / Penyelenggara */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="partner-name">
+              Mitra / Penyelenggara (opsional)
+            </label>
+            {partnersList.length > 0 ? (
+              <select
+                id="partner-name"
+                className="form-select"
+                value={partnerName}
+                onChange={(e) => setPartnerName(e.target.value)}
+              >
+                <option value="">Pilih Mitra / Penyelenggara...</option>
+                {partnersList.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                id="partner-name"
+                type="text"
+                className="form-input"
+                placeholder="Nama organisasi / mitra penyelenggara..."
+                value={partnerName}
+                onChange={(e) => setPartnerName(e.target.value)}
+              />
+            )}
+          </div>
+
+          {/* Cover / Poster Kegiatan */}
+          <div className="form-group">
+            <label className="form-label">Poster / Banner Kegiatan (opsional)</label>
+            <label className="form-file-upload" htmlFor="cover-image-input">
+              {coverPreview ? (
+                <img
+                  src={coverPreview}
+                  alt="Preview Poster"
+                  className="form-file-preview"
+                />
+              ) : (
+                <>
+                  <div className="form-file-upload-icon">🖼️</div>
+                  <p className="form-file-upload-text">Ketuk untuk upload poster kegiatan</p>
+                  <p className="form-file-upload-subtext">Rasio 16:9 atau poster tegak</p>
+                </>
+              )}
+            </label>
+            <input
+              id="cover-image-input"
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleCoverChange}
+              style={{ display: "none" }}
+            />
+          </div>
+
+          {/* Deskripsi Kegiatan */}
+          <div className="form-group">
+            <label className="form-label" htmlFor="event-description">
+              Keterangan / Deskripsi Kegiatan
+            </label>
+            <textarea
+              id="event-description"
+              className="form-textarea"
+              placeholder="Jelaskan mengenai agenda kegiatan, syarat kepesertaan, atau informasi penting lainnya..."
+              rows={6}
+              value={eventDescription}
+              onChange={(e) => setEventDescription(e.target.value)}
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-full"
+            disabled={submitting}
+          >
+            {submitting ? (
+              <>
+                <div className="spinner" /> Mengirim Posting Kegiatan...
+              </>
+            ) : (
+              "Posting Jadwal Kegiatan"
+            )}
+          </button>
+        </form>
+      )}
 
       {toast && (
         <div className={`toast toast-${toast.type}`}>{toast.message}</div>
