@@ -7,6 +7,14 @@ export const metadata: Metadata = {
   description:
     "Kanal publikasi resmi Maharakyat. Baca artikel, opini, dan analisis dari kontributor kolektif — ditulis oleh rakyat, untuk rakyat.",
   metadataBase: new URL("https://maharakyat.web.app"),
+  icons: {
+    icon: [
+      { url: "/logo-white.png" },
+      { url: "/logo-white.png", type: "image/png" },
+    ],
+    shortcut: "/logo-white.png",
+    apple: "/logo-white.png",
+  },
   openGraph: {
     title: "Maharakyat — Platform Publikasi Kolektif",
     description:
@@ -39,7 +47,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" data-scroll-behavior="smooth">
+    <html lang="id">
+      <head>
+        <link rel="icon" href="/logo-white.png" type="image/png" sizes="any" />
+        <link rel="apple-touch-icon" href="/logo-white.png" />
+      </head>
       <body>
         <ClientLayout>{children}</ClientLayout>
       </body>
