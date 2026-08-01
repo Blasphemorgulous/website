@@ -127,15 +127,36 @@ export default function HomePage() {
       </section>
 
       {/* Agenda & Jadwal Kegiatan Mendatang Section */}
-      {events.length > 0 && (
-        <section className="agenda-section">
-          <div className="agenda-header">
-            <h2>Agenda &amp; Jadwal Kegiatan</h2>
-            <span className="agenda-subtitle">
-              Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP
-            </span>
-          </div>
+      <section className="agenda-section">
+        <div className="agenda-header">
+          <h2>Agenda &amp; Jadwal Kegiatan</h2>
+          <span className="agenda-subtitle">
+            Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP
+          </span>
+        </div>
 
+        {events.length === 0 ? (
+          <div
+            style={{
+              background: "var(--color-bg-card)",
+              border: "1px dashed var(--color-border)",
+              borderRadius: "var(--radius-lg)",
+              padding: "1.8rem",
+              textAlign: "center",
+              color: "var(--color-text-secondary)",
+            }}
+          >
+            <p style={{ margin: 0, fontSize: "0.95rem" }}>
+              Belum ada jadwal kegiatan mendatang. Punya agenda komunitas?{" "}
+              <a
+                href="/submit"
+                style={{ color: "var(--color-primary-light)", fontWeight: 600, textDecoration: "underline" }}
+              >
+                Posting Jadwal Kegiatan Baru ↗
+              </a>
+            </p>
+          </div>
+        ) : (
           <div className="events-grid">
             {events.map((eventItem) => (
               <EventCard
@@ -145,8 +166,8 @@ export default function HomePage() {
               />
             ))}
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Filter & Search Bar */}
       <div className="filter-container">
