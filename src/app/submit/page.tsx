@@ -98,8 +98,9 @@ export default function SubmitPage() {
   // Event specific states
   const [eventDate, setEventDate] = useState("");
   const [startTime, setStartTime] = useState("08:00");
-  const [endTimeType, setEndTimeType] = useState<"selesai" | "custom">("custom");
-  const [endTimeCustom, setEndTimeCustom] = useState("12:00 WIB");
+  const [endTimeType, setEndTimeType] = useState<"selesai" | "paham" | "time" | "custom">("selesai");
+  const [endTimeVal, setEndTimeVal] = useState("12:00");
+  const [endTimeCustom, setEndTimeCustom] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [gmapsUrl, setGmapsUrl] = useState("");
   const [partnerName, setPartnerName] = useState("");
@@ -239,8 +240,12 @@ export default function SubmitPage() {
 
     const computedTime =
       endTimeType === "selesai"
-        ? `${startTime.trim()} - Selesai`
-        : `${startTime.trim()} - ${endTimeCustom.trim()}`;
+        ? `${startTime} - s.d. Selesai`
+        : endTimeType === "paham"
+        ? `${startTime} - s.d. Paham`
+        : endTimeType === "time"
+        ? `${startTime} - ${endTimeVal} WIB`
+        : `${startTime} - ${endTimeCustom.trim()}`;
 
     setSubmitting(true);
 
@@ -522,39 +527,58 @@ export default function SubmitPage() {
               <label className="form-label">
                 Waktu / Jam Kegiatan
               </label>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 <input
-                  type="text"
+                  type="time"
                   className="form-input"
-                  placeholder="08:00"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  style={{ flex: 1 }}
+                  style={{ width: "130px" }}
                   required
                 />
                 <select
                   className="form-select"
                   value={endTimeType}
-                  onChange={(e) => setEndTimeType(e.target.value as "selesai" | "custom")}
-                  style={{ width: "130px" }}
+                  onChange={(e) => setEndTimeType(e.target.value as any)}
+                  style={{ width: "160px" }}
                 >
-                  <option value="selesai">- Selesai</option>
-                  <option value="custom">- Teks Jam</option>
+                  <option value="selesai">s.d. Selesai</option>
+                  <option value="paham">s.d. Paham</option>
+                  <option value="time">Jam Selesai (HH:mm)</option>
+                  <option value="custom">Teks Bebas (String)</option>
                 </select>
+                {endTimeType === "time" && (
+                  <input
+                    type="time"
+                    className="form-input"
+                    value={endTimeVal}
+                    onChange={(e) => setEndTimeVal(e.target.value)}
+                    style={{ width: "130px" }}
+                    required
+                  />
+                )}
                 {endTimeType === "custom" && (
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="12:00 WIB"
+                    placeholder="Teks bebas (misal: selesai rapat)..."
                     value={endTimeCustom}
                     onChange={(e) => setEndTimeCustom(e.target.value)}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, minWidth: "160px" }}
                     required
                   />
                 )}
               </div>
               <p className="form-hint" style={{ marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
-                Contoh tampilan jam: <strong>{startTime} {endTimeType === "selesai" ? "- Selesai" : `- ${endTimeCustom}`}</strong>
+                Hasil tampilan jam: <strong>
+                  {endTimeType === "selesai"
+                    ? `${startTime} - s.d. Selesai`
+                    : endTimeType === "paham"
+                    ? `${startTime} - s.d. Paham`
+                    : endTimeType === "time"
+                    ? `${startTime} - ${endTimeVal} WIB`
+                    : `${startTime} - ${endTimeCustom}`}
+                </strong>
               </p>
             </div>
           </div>

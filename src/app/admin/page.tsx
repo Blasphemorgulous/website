@@ -587,21 +587,22 @@ export default function AdminPage() {
                   {/* Notulensi Display / Edit Form */}
                   {editingEventId === ev.id ? (
                     <div style={{ background: "var(--color-bg-elevated)", padding: "1rem", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
-                      <div style={{ display: "flex", gap: "0.5rem" }}>
-                        <div style={{ flex: 1 }}>
-                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Tanggal (YYYY-MM-DD)</label>
+                      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                        <div style={{ flex: 1, minWidth: "150px" }}>
+                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Tanggal Kegiatan</label>
                           <input
-                            type="text"
+                            type="date"
                             className="form-input"
                             value={editDate}
                             onChange={(e) => setEditDate(e.target.value)}
                           />
                         </div>
-                        <div style={{ flex: 1 }}>
-                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Waktu / Jam</label>
+                        <div style={{ flex: 1, minWidth: "180px" }}>
+                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Waktu / Jam (Contoh: 08:00 - s.d. Selesai / 08:00 - s.d. Paham)</label>
                           <input
                             type="text"
                             className="form-input"
+                            placeholder="misal: 08:00 - s.d. Selesai"
                             value={editTime}
                             onChange={(e) => setEditTime(e.target.value)}
                           />

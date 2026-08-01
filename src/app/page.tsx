@@ -82,9 +82,9 @@ export default function HomePage() {
         const upcomingEvents = eventData.filter((ev) => {
           if (!ev.date) return true;
           const timeStr = (ev.time || "").toLowerCase();
-          const isSelesai = timeStr.includes("selesai") || timeStr.includes("s.d.");
+          const isSelesai = timeStr.includes("selesai") || timeStr.includes("s.d.") || timeStr.includes("paham");
 
-          // If event time is open-ended ("s.d. selesai" / "- Selesai"), keep visible until admin manually manages it
+          // If event time is open-ended ("s.d. selesai", "s.d. paham", etc.), keep visible until admin manually manages it
           if (isSelesai) return true;
 
           try {
