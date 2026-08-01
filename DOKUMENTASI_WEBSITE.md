@@ -1,102 +1,101 @@
-# 📚 DOKUMENTASI LENGKAP WEBSITE MAHARAKYAT
+# DOKUMENTASI LENGKAP WEBSITE MAHARAKYAT
 
-> **Catatan Proyek & Panduan Penggunaan**  
-> Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh Rakyat, untuk Rakyat).
-
----
-
-## 🛠️ 1. Teknologi Yang Digunakan (Tech Stack)
-
-- **Framework**: [Next.js 16 (App Router)](https://nextjs.org/) dengan TypeScript & React 19.
-- **Styling**: Vanilla CSS native dengan Design System tersentralisasi di `src/app/globals.css` (Dark theme, HSL color palette, Glassmorphism, Responsive Grid).
-- **Database & Auth**: [Google Firebase](https://firebase.google.com/)
-  - **Cloud Firestore**: Database NoSQL realtime untuk Menyimpan Artikel, Kegiatan, Komentar Tree, Mitra, dan Data User/Role.
-  - **Firebase Authentication**: Login Google OAuth 2.0.
-- **Hosting & Deployment**: 
-  - **Firebase Hosting**: Production URL di [https://maharakyat.web.app](https://maharakyat.web.app).
-  - **GitHub Repository**: [Blasphemorgulous/website](https://github.com/Blasphemorgulous/website).
+Catatan Proyek & Panduan Penggunaan
+Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh Rakyat, untuk Rakyat).
 
 ---
 
-## 🌟 2. Fitur-Fitur Utama Website
+## 1. Teknologi Yang Digunakan (Tech Stack)
 
-### 🏠 A. Halaman Beranda (`/`)
-1. **Header & Watermark Background**:
+- Framework: Next.js 16 (App Router) dengan TypeScript & React 19.
+- Styling: Vanilla CSS native dengan Design System tersentralisasi di src/app/globals.css (Dark theme, HSL color palette, Glassmorphism, Responsive Grid).
+- Database & Auth: Google Firebase
+  - Cloud Firestore: Database NoSQL realtime untuk Menyimpan Artikel, Kegiatan, Komentar Tree, Mitra, dan Data User/Role.
+  - Firebase Authentication: Login Google OAuth 2.0.
+- Hosting & Deployment: 
+  - Firebase Hosting: Production URL di https://maharakyat.web.app.
+  - GitHub Repository: Blasphemorgulous/website.
+
+---
+
+## 2. Fitur-Fitur Utama Website
+
+### A. Halaman Beranda (/)
+1. Header & Watermark Background:
    - Header sticky tersinkronisasi di semua halaman dengan logo Maharakyat dan menu navigasi.
-   - Watermark logo transparan di latar belakang halaman (`.bg-watermark`).
-2. **Jadwal Kegiatan Komunitas (Agenda)**:
+   - Watermark logo transparan di latar belakang halaman (.bg-watermark).
+2. Jadwal Kegiatan Komunitas (Agenda):
    - Menampilkan kegiatan komunitas Maharakyat yang sudah diterbitkan Redaksi.
-   - **Auto-Hide Kegiatan Lewat**: Kegiatan yang tanggalnya sudah berlalu otomatis disembunyikan dari beranda.
-   - **Pengecualian Status Open-Ended**: Kegiatan berwaktu `"s.d. Selesai"` atau `"s.d. Paham"` tidak disembunyikan otomatis (dikelola manual oleh Admin).
-   - **Integrasi Kalender**: Pengunjung dapat menekan tombol **"Simpan ke Kalender"** (Google Calendar / Apple iCal / Download `.ics`).
-   - **Link Google Maps**: Tombol langsung menuju lokasi kegiatan di Google Maps.
-3. **Pencarian & Filter Kategori Artikel**:
-   - Pencarian artikel secara *real-time* berdasarkan judul, deskripsi, atau nama penulis.
+   - Auto-Hide Kegiatan Lewat: Kegiatan yang tanggalnya sudah berlalu otomatis disembunyikan dari beranda.
+   - Pengecualian Status Open-Ended: Kegiatan berwaktu "s.d. Selesai" atau "s.d. Paham" tidak disembunyikan otomatis (dikelola manual oleh Admin).
+   - Integrasi Kalender: Pengunjung dapat menekan tombol "Simpan ke Kalender" (Google Calendar / Apple iCal / Download .ics).
+   - Link Google Maps: Tombol langsung menuju lokasi kegiatan di Google Maps.
+3. Pencarian & Filter Kategori Artikel:
+   - Pencarian artikel secara real-time berdasarkan judul, deskripsi, atau nama penulis.
    - Tab filter kategori artikel (Semua, Opini, Analisis, Berita, Edukasi, Budaya, Politik, dll).
 
 ---
 
-### 📝 B. Halaman Kirim Tulisan & Kegiatan (`/submit`)
-1. **Pengiriman Artikel**:
+### B. Halaman Kirim Tulisan & Kegiatan (/submit)
+1. Pengiriman Artikel:
    - Form pengiriman naskah artikel oleh rakyat/kontributor.
    - Kolom Judul, Kategori, Ringkasan, Isi Teks Utama, Nama Penulis, dan Gambar Sampul (Poster).
-2. **Pengiriman Posting Kegiatan Komunitas**:
-   - **Native Time Picker (`<input type="time">`)**: Mencegah kesalahan pengetikan jam tidak valid (seperti `25:00`).
-   - **Opsi Jam Selesai Fleksibel**:
-     - `s.d. Selesai` → Format: `08:00 - s.d. Selesai`
-     - `s.d. Paham` → Format: `08:00 - s.d. Paham`
-     - `Jam Selesai (HH:mm)` → Format: `08:00 - 12:00 WIB`
-     - `Teks Bebas (String)` → Pengisian teks kustom.
-   - **Multi-Pilihan Mitra / Penyelenggara**:
-     - Pengirim dapat memilih **banyak mitra sekaligus** dari daftar tombol chip mitra kolaborasi yang tersedia.
+2. Pengiriman Posting Kegiatan Komunitas:
+   - Native Time Picker (<input type="time">): Mencegah kesalahan pengetikan jam tidak valid (seperti 25:00).
+   - Opsi Jam Selesai Fleksibel:
+     - s.d. Selesai -> Format: 08:00 - s.d. Selesai
+     - s.d. Paham -> Format: 08:00 - s.d. Paham
+     - Jam Selesai (HH:mm) -> Format: 08:00 - 12:00 WIB
+     - Teks Bebas (String) -> Pengisian teks kustom.
+   - Multi-Pilihan Mitra / Penyelenggara:
+     - Pengirim dapat memilih banyak mitra sekaligus dari daftar tombol chip mitra kolaborasi yang tersedia.
      - Opsi menambahkan mitra kustom jika belum ada di daftar.
-   - **Template Informasi**: Pilihan format urutan (Tanggal → Jam → Lokasi ATAU Lokasi → Tanggal → Jam).
+   - Template Informasi: Pilihan format urutan (Tanggal -> Jam -> Lokasi ATAU Lokasi -> Tanggal -> Jam).
 
 ---
 
-### 💬 C. Halaman Detail Artikel (`/artikel/[slug]`) & Komentar Tree
-1. **Tampilan Artikel**:
-   - Format pembacaan nyaman dengan typography `Inter` & `Outfit`.
+### C. Halaman Detail Artikel (/artikel/[slug]) & Komentar Tree
+1. Tampilan Artikel:
+   - Format pembacaan nyaman dengan typography Inter & Outfit.
    - Metadata penulis, tanggal terbit, kategori, dan tombol bagikan artikel.
-2. **Sistem Komentar Bertingkat (Reddit Style Tree)**:
-   - Pengunjung / user terautentikasi dapat memberikan komentar utama atau membalas (*reply*) komentar user lain hingga beberapa kedalaman (*nested replies*).
+2. Sistem Komentar Bertingkat (Reddit Style Tree):
+   - Pengunjung / user terautentikasi dapat memberikan komentar utama atau membalas (reply) komentar user lain hingga beberapa kedalaman (nested replies).
    - Indikator garis vertikal pembimbing struktur komentar.
-   - Nama penulis komentar terikat rapi di sebelah kanan avatar bundar merah `(H)`.
-   - **Hak Hapus Komentar**: Pengguna hanya dapat menghapus komentar miliknya sendiri (atau dihapus oleh Admin Redaksi).
+   - Nama penulis komentar terikat rapi di sebelah kanan avatar bundar merah (H).
+   - Hak Hapus Komentar: Pengguna hanya dapat menghapus komentar miliknya sendiri (atau dihapus oleh Admin Redaksi).
 
 ---
 
-### ⚙️ D. Panel Redaksi Admin (`/admin`)
-1. **Akses Khusus Editor**:
-   - Halaman `/admin` dilindungi sistem otorisasi. Hanya akun terdaftar dengan role `editor` di Firestore collection `users` yang dapat mengaksesnya.
-2. **Kelola Artikel**:
-   - Meninjau naskah masuk (Status: *Pending / Menunggu Ditinjau*).
-   - Mengubah status artikel: **Terbitkan (Published)**, **Minta Revisi**, **Tolak**, atau **Hapus**.
-3. **Kelola Kegiatan**:
+### D. Panel Redaksi Admin (/admin)
+1. Akses Khusus Editor:
+   - Halaman /admin dilindungi sistem otorisasi. Hanya akun terdaftar dengan role editor di Firestore collection users yang dapat mengaksesnya.
+2. Kelola Artikel:
+   - Meninjau naskah masuk (Status: Pending / Menunggu Ditinjau).
+   - Mengubah status artikel: Terbitkan (Published), Minta Revisi, Tolak, atau Hapus.
+3. Kelola Kegiatan:
    - Meninjau postingan kegiatan masuk dan menerbitkannya.
-   - **Pengisian Notulensi / Catatan Kegiatan**: Admin dapat mengisi teks notulensi hasil rapat/kegiatan yang akan tampil di modal rincian kegiatan.
-   - **Edit Tanggal & Waktu**: Admin dapat mengubah angka tanggal (`YYYY-MM-DD`) dan teks waktu secara langsung.
-4. **Mitra & Kolaborasi**:
+   - Pengisian Notulensi / Catatan Kegiatan: Admin dapat mengisi teks notulensi hasil rapat/kegiatan yang akan tampil di modal rincian kegiatan.
+   - Edit Tanggal & Waktu: Admin dapat mengubah angka tanggal (YYYY-MM-DD) dan teks waktu secara langsung.
+4. Mitra & Kolaborasi:
    - Menambah mitra/organisasi baru beserta logo mitra.
    - Menghapus mitra dari database.
 
 ---
 
-### 🧭 E. Navigasi Smart Sticky & Auto-Hide Header
-1. **Mengikut Kebawah (*Sticky Header*)**:
+### E. Navigasi Smart Sticky & Auto-Hide Header
+1. Mengikut Kebawah (Sticky Header):
    - Navbar header menempel di atas layar saat pengguna membaca artikel.
-2. **Inactivity Timeout (2.5 detik)**:
-   - Jika pengguna diam membaca selama 2.5 detik saat di-*scroll* di tengah/bawah halaman, header otomatis bersembunyi (*slide up*) agar layar fokus pada tulisan.
-3. **Instant Reveal**:
-   - *Scroll* ke atas atau menggerakkan kursor ke atas layar (`clientY <= 80px`) akan langsung memunculkan kembali header secara halus.
-4. **Top Snap**:
-   - Ketika berada di paling atas layar (`scrollY <= 20`), header *ngesnap* diam di posisi awalnya.
+2. Inactivity Timeout (2.5 detik):
+   - Jika pengguna diam membaca selama 2.5 detik saat di-scroll di tengah/bawah halaman, header otomatis bersembunyi (slide up) agar layar fokus pada tulisan.
+3. Instant Reveal:
+   - Scroll ke atas atau menggerakkan kursor ke atas layar (clientY <= 80px) akan langsung memunculkan kembali header secara halus.
+4. Top Snap:
+   - Ketika berada di paling atas layar (scrollY <= 20), header ngesnap diam di posisi awalnya.
 
 ---
 
-## 🗂️ 3. Struktur File Proyek
+## 3. Struktur File Proyek
 
-```
 maharakyat/
 ├── public/                     # File statis (logo, favicon, og-banner)
 │   ├── logo-white.png          # Logo resmi Maharakyat putih
@@ -123,39 +122,30 @@ maharakyat/
 ├── firestore.rules             # Aturan Keamanan Database Firestore
 ├── firebase.json               # Konfigurasi Deployment Firebase Hosting
 └── DOKUMENTASI_WEBSITE.md      # Catatan Dokumentasi Proyek Ini
-```
 
 ---
 
-## 🔐 4. Cara Menambah Akun Editor / Admin Baru
+## 4. Cara Menambah Akun Editor / Admin Baru
 
-Untuk memberikan akses Panel Redaksi (`/admin`) kepada pengurus/editor baru:
-1. Minta pengurus tersebut untuk **Login dengan Google** sekali di website (`https://maharakyat.web.app/login`).
-2. Buka [Firebase Console](https://console.firebase.google.com/) → Pilih proyek **maharakyat-53d82**.
-3. Masuk ke **Firestore Database** → Buka collection **`users`**.
-4. Cari document ID sesuai `UID` pengguna tersebut.
-5. Ubah atau tambahkan field `role` menjadi **`"editor"`** (String).
-6. Pengurus tersebut kini memiliki akses penuh ke halaman `/admin`.
+Untuk memberikan akses Panel Redaksi (/admin) kepada pengurus/editor baru:
+1. Minta pengurus tersebut untuk Login dengan Google sekali di website (https://maharakyat.web.app/login).
+2. Buka Firebase Console (https://console.firebase.google.com/) -> Pilih proyek maharakyat-53d82.
+3. Masuk ke Firestore Database -> Buka collection users.
+4. Cari document ID sesuai UID pengguna tersebut.
+5. Ubah atau tambahkan field role menjadi "editor" (String).
+6. Pengurus tersebut kini memiliki akses penuh ke halaman /admin.
 
 ---
 
-## 💻 5. Perintah Pengkodingan (Command Cheatsheet)
+## 5. Perintah Pengkodingan (Command Cheatsheet)
 
-- **Menjalankan Server Lokal (Development)**:
-  ```bash
+- Menjalankan Server Lokal (Development):
   npm run dev
-  ```
-- **Kompilasi Production Build**:
-  ```bash
+- Kompilasi Production Build:
   npm run build
-  ```
-- **Deploy ke Server Firebase Hosting**:
-  ```bash
+- Deploy ke Server Firebase Hosting:
   npx firebase-tools deploy --only hosting
-  ```
-- **Push Perubahan ke GitHub**:
-  ```bash
+- Push Perubahan ke GitHub:
   git add .
   git commit -m "pesan perubahan"
   git push origin main
-  ```
