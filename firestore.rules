@@ -5,27 +5,40 @@ service cloud.firestore {
 
     // Articles collection
     match /articles/{articleId} {
-      // Anyone can read articles (public visitors on mobile & desktop)
+      // Anyone can read articles
       allow read: if true;
 
-      // Anyone can submit articles with status "pending" (no login required)
+      // Anyone can submit articles with status "pending"
       allow create: if request.resource.data.status == "pending";
 
-      // Editors can update OR delete any article
+      // Anyone can upvote / downvote articles (update fields)
+      allow update: if true;
+
+      // Editors or authors can delete articles
+      allow delete: if request.auth != null
+                    && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor"
+                        || resource.data.authorUid == request.auth.uid);
+    }
+
+    // Events collection (Jadwal Kegiatan)
+    match /events/{eventId} {
+      // Anyone can read events
+      allow read: if true;
+
+      // Anyone can submit events with status "pending"
+      allow create: if request.resource.data.status == "pending";
+
+      // Editors can update or delete events
       allow update, delete: if request.auth != null
                             && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
-
-      // Authors can delete their own article if logged in
-      allow delete: if request.auth != null
-                    && resource.data.authorUid == request.auth.uid;
     }
 
     // Comments collection
     match /comments/{commentId} {
-      // Anyone can read and post comments
-      allow read, create: if true;
-      allow update, delete: if request.auth != null
-                            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
+      // Anyone can read, post, and vote on comments
+      allow read, create, update: if true;
+      allow delete: if request.auth != null
+                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
     }
 
     // Collaborations collection
@@ -37,20 +50,16 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      // Users can read their own profile
       allow read: if request.auth != null && request.auth.uid == userId;
 
-      // Users can create their own profile on first login
       allow create: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.data.role == "member";
 
-      // Users can update their own name/photo but NOT role
       allow update: if request.auth != null
                     && request.auth.uid == userId
                     && request.resource.data.role == resource.data.role;
 
-      // Editors can read any user profile (for admin panel)
       allow read: if request.auth != null
                   && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
     }
