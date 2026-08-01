@@ -18,6 +18,7 @@ export interface EventItem {
   coverImage?: string;
   partnerName?: string;
   partnerLogo?: string;
+  notulensi?: string;
   author: string;
   createdAt?: { seconds: number };
 }
@@ -178,6 +179,14 @@ export function EventModal({ event, onClose }: EventModalProps) {
               <h3>Keterangan Kegiatan</h3>
               <p>{event.description}</p>
             </div>
+
+            {/* Event Notulensi / Catatan Kegiatan (If added by Admin) */}
+            {event.notulensi && (
+              <div className="event-modal-notulensi" style={{ marginTop: "1rem", background: "rgba(255, 255, 255, 0.03)", padding: "1rem", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
+                <h3 style={{ color: "var(--color-primary-light)", fontSize: "0.95rem", marginBottom: "0.4rem", fontWeight: 700 }}>Notulensi / Catatan Hasil Kegiatan</h3>
+                <p style={{ whiteSpace: "pre-wrap", color: "var(--color-text-secondary)", fontSize: "0.88rem", lineHeight: "1.6", margin: 0 }}>{event.notulensi}</p>
+              </div>
+            )}
 
             {/* Add to Calendar Section */}
             <div className="calendar-actions-section">

@@ -75,9 +75,30 @@ export default function HomePage() {
           ...doc.data(),
         })) as EventItem[];
 
-        // Sort events client-side by date descending
-        eventData.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-        setEvents(eventData);
+        // Filter out past events automatically (except those marked as "s.d. selesai" which admin manages manually)
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const upcomingEvents = eventData.filter((ev) => {
+          if (!ev.date) return true;
+          const timeStr = (ev.time || "").toLowerCase();
+          const isSelesai = timeStr.includes("selesai") || timeStr.includes("s.d.");
+
+          // If event time is open-ended ("s.d. selesai" / "- Selesai"), keep visible until admin manually manages it
+          if (isSelesai) return true;
+
+          try {
+            const [y, m, d] = ev.date.split("-").map(Number);
+            if (!y || !m || !d) return true;
+            const evDate = new Date(y, m - 1, d, 23, 59, 59);
+            return evDate >= today;
+          } catch {
+            return true;
+          }
+        });
+
+        upcomingEvents.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        setEvents(upcomingEvents);
 
         // Check URL query param for shared event ?event=ID
         if (typeof window !== "undefined") {

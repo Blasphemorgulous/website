@@ -46,6 +46,7 @@ interface EventAdminItem {
   gmapsUrl?: string;
   partnerName?: string;
   description: string;
+  notulensi?: string;
   coverImage?: string;
   author: string;
   status: "pending" | "published" | "rejected";
@@ -104,6 +105,12 @@ export default function AdminPage() {
   const [fetching, setFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<ArticleStatus>("pending");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Edit Event Notulensi State
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editNotulensi, setEditNotulensi] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
 
   // Collaborations state
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
@@ -237,6 +244,28 @@ export default function AdminPage() {
     } catch (err) {
       console.error("Error approving event:", err);
       showToast("Gagal menerbitkan kegiatan.", "error");
+    }
+  };
+
+  const handleSaveEventDetails = async (eventId: string) => {
+    try {
+      await updateDoc(doc(db, "events", eventId), {
+        notulensi: editNotulensi.trim(),
+        date: editDate.trim(),
+        time: editTime.trim(),
+      });
+      setEventsList((prev) =>
+        prev.map((ev) =>
+          ev.id === eventId
+            ? { ...ev, notulensi: editNotulensi.trim(), date: editDate.trim(), time: editTime.trim() }
+            : ev
+        )
+      );
+      setEditingEventId(null);
+      showToast("Notulensi dan detail kegiatan berhasil disimpan!", "success");
+    } catch (err) {
+      console.error("Error saving event details:", err);
+      showToast("Gagal menyimpan notulensi kegiatan.", "error");
     }
   };
 
@@ -496,7 +525,7 @@ export default function AdminPage() {
         <div className="admin-events-panel">
           <h2>Daftar Posting Jadwal Kegiatan</h2>
           <p style={{ color: "var(--color-text-secondary)", marginBottom: "1.5rem", fontSize: "0.9rem" }}>
-            Tinjau dan terbitkan jadwal kegiatan komunitas untuk ditayangkan di halaman utama.
+            Tinjau, terbitkan, serta isi notulensi atau ubah tanggal dan jam kegiatan komunitas.
           </p>
 
           {fetching ? (
@@ -555,7 +584,79 @@ export default function AdminPage() {
                     {ev.description}
                   </p>
 
-                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                  {/* Notulensi Display / Edit Form */}
+                  {editingEventId === ev.id ? (
+                    <div style={{ background: "var(--color-bg-elevated)", padding: "1rem", borderRadius: "var(--radius-md)", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+                      <div style={{ display: "flex", gap: "0.5rem" }}>
+                        <div style={{ flex: 1 }}>
+                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Tanggal (YYYY-MM-DD)</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={editDate}
+                            onChange={(e) => setEditDate(e.target.value)}
+                          />
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <label className="form-label" style={{ fontSize: "0.8rem" }}>Waktu / Jam</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={editTime}
+                            onChange={(e) => setEditTime(e.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="form-label" style={{ fontSize: "0.8rem" }}>Notulensi / Catatan Hasil Kegiatan (Teks Bebas)</label>
+                        <textarea
+                          className="form-textarea"
+                          rows={3}
+                          placeholder="Tulis notulensi, poin hasil rapat, atau catatan kegiatan di sini..."
+                          value={editNotulensi}
+                          onChange={(e) => setEditNotulensi(e.target.value)}
+                        />
+                      </div>
+
+                      <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setEditingEventId(null)}
+                        >
+                          Batal
+                        </button>
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleSaveEventDetails(ev.id)}
+                        >
+                          Simpan Notulensi &amp; Jam
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    ev.notulensi && (
+                      <div style={{ background: "rgba(255, 255, 255, 0.03)", border: "1px solid var(--color-border)", padding: "0.8rem 1rem", borderRadius: "var(--radius-sm)", fontSize: "0.85rem" }}>
+                        <strong style={{ color: "var(--color-primary-light)", display: "block", marginBottom: "0.3rem" }}>Notulensi / Catatan Kegiatan:</strong>
+                        <p style={{ margin: 0, color: "var(--color-text-secondary)", whiteSpace: "pre-wrap" }}>{ev.notulensi}</p>
+                      </div>
+                    )
+                  )}
+
+                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
+                    {editingEventId !== ev.id && (
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setEditingEventId(ev.id);
+                          setEditNotulensi(ev.notulensi || "");
+                          setEditDate(ev.date || "");
+                          setEditTime(ev.time || "");
+                        }}
+                      >
+                        {ev.notulensi ? "Edit Notulensi & Jam" : "+ Isi Notulensi / Ubah Jam"}
+                      </button>
+                    )}
                     {ev.status !== "published" && (
                       <button
                         className="btn btn-primary btn-sm"
