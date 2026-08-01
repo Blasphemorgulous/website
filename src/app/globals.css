@@ -83,7 +83,6 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overflow-x: hidden;
 }
 
 body {
@@ -92,7 +91,6 @@ body {
   color: var(--color-text);
   line-height: 1.6;
   min-height: 100vh;
-  overflow-x: hidden;
 }
 
 /* Subtle grain texture overlay */
@@ -176,10 +174,13 @@ input, textarea, select {
   background: var(--color-primary);
 }
 
-/* --- Header --- */
+/* --- Header & Main Layout --- */
 .header {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 1000;
   background: var(--color-primary);
   height: var(--header-height);
@@ -195,6 +196,10 @@ input, textarea, select {
   background: rgba(163, 45, 45, 0.95);
   backdrop-filter: blur(12px);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+}
+
+main {
+  padding-top: var(--header-height);
 }
 
 .header-inner {
