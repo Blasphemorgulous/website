@@ -2139,8 +2139,11 @@ input, textarea, select {
 }
 
 /* --- Agenda & Jadwal Kegiatan Section --- */
-.agenda-section {
-  margin-bottom: var(--space-2xl);
+.agenda-section,
+.filter-container {
+  max-width: var(--max-width);
+  margin: 0 auto var(--space-2xl);
+  padding: 0 var(--space-xl);
 }
 
 .agenda-header {

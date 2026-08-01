@@ -171,14 +171,35 @@ export default function HomePage() {
 
       {/* Filter & Search Bar */}
       <div className="filter-container">
-        <div className="search-box">
-          <span className="search-icon">Search</span>
+        <div className="search-box" style={{ position: "relative", width: "100%", maxWidth: "500px", margin: "0 auto var(--space-xl)" }}>
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{
+              position: "absolute",
+              left: "1.2rem",
+              top: "50%",
+              transform: "translateY(-50%)",
+              color: "var(--color-text-muted)",
+              pointerEvents: "none",
+            }}
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
           <input
             type="text"
             className="search-input"
             placeholder="Cari judul, kata kunci, atau penulis..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ paddingLeft: "3rem" }}
           />
           {searchQuery && (
             <button
