@@ -15,11 +15,11 @@ function Header() {
           <Image
             src="/logo-white.png"
             alt="Maharakyat"
-            width={56}
-            height={56}
+            width={180}
+            height={54}
+            style={{ height: "54px", width: "auto", objectFit: "contain" }}
             priority
           />
-          <span>Maharakyat</span>
         </a>
 
         <button
