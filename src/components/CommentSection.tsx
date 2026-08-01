@@ -274,10 +274,12 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
           {/* Content Column */}
           <div className="comment-body-col">
             <div className="comment-header">
-              <div className="comment-avatar">
-                {comment.author.charAt(0).toUpperCase() || "A"}
+              <div className="comment-author-info">
+                <div className="comment-avatar">
+                  {comment.author.charAt(0).toUpperCase() || "A"}
+                </div>
+                <span className="comment-author">{comment.author}</span>
               </div>
-              <span className="comment-author">{comment.author}</span>
               <span className="comment-time">
                 {formatRelativeTime(comment.createdAt)}
               </span>
