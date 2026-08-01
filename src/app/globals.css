@@ -206,8 +206,10 @@ input, textarea, select {
 }
 
 .header-logo img {
-  height: 80px;
+  height: 60px;
+  max-height: 100%;
   width: auto;
+  object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3));
 }
 
@@ -662,10 +664,11 @@ input, textarea, select {
 }
 
 /* --- Form Styles --- */
-.form-page {
-  max-width: 720px;
+.form-page,
+.submit-page {
+  max-width: 900px;
   margin: 0 auto;
-  padding: var(--space-3xl) var(--space-xl);
+  padding: var(--space-2xl) var(--space-xl);
 }
 
 .form-page h1 {

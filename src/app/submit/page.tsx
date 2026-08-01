@@ -97,11 +97,14 @@ export default function SubmitPage() {
 
   // Event specific states
   const [eventDate, setEventDate] = useState("");
-  const [eventTime, setEventTime] = useState("");
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTimeType, setEndTimeType] = useState<"selesai" | "custom">("custom");
+  const [endTimeCustom, setEndTimeCustom] = useState("12:00 WIB");
   const [eventLocation, setEventLocation] = useState("");
   const [gmapsUrl, setGmapsUrl] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [eventDescription, setEventDescription] = useState("");
+  const [templateFormat, setTemplateFormat] = useState<"standard" | "location_first">("standard");
 
   const [partnersList, setPartnersList] = useState<{ id: string; name: string }[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -118,7 +121,7 @@ export default function SubmitPage() {
   useEffect(() => {
     async function fetchPartners() {
       try {
-        const snap = await getDocs(collection(db, "collaborators"));
+        const snap = await getDocs(collection(db, "collaborations"));
         const list = snap.docs.map((d) => ({ id: d.id, name: d.data().name as string }));
         setPartnersList(list);
       } catch (err) {
@@ -229,10 +232,15 @@ export default function SubmitPage() {
   const handleSubmitEvent = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!author.trim() || !title.trim() || !eventDate || !eventTime || !eventLocation.trim() || !eventDescription.trim()) {
+    if (!author.trim() || !title.trim() || !eventDate || !eventLocation.trim() || !eventDescription.trim()) {
       showToast("Mohon lengkapi Judul, Tanggal, Jam, Lokasi, dan Keterangan Kegiatan.", "error");
       return;
     }
+
+    const computedTime =
+      endTimeType === "selesai"
+        ? `${startTime.trim()} - Selesai`
+        : `${startTime.trim()} - ${endTimeCustom.trim()}`;
 
     setSubmitting(true);
 
@@ -251,11 +259,12 @@ export default function SubmitPage() {
       await addDoc(collection(db, "events"), {
         title: title.trim(),
         date: eventDate,
-        time: eventTime.trim(),
+        time: computedTime,
         location: eventLocation.trim(),
         gmapsUrl: gmapsUrl.trim(),
         partnerName: partnerName.trim(),
         description: eventDescription.trim(),
+        templateFormat,
         coverImage: coverImageURL,
         author: author.trim(),
         authorUid: profile?.uid || "",
@@ -270,7 +279,8 @@ export default function SubmitPage() {
 
       setTitle("");
       setEventDate("");
-      setEventTime("");
+      setStartTime("08:00");
+      setEndTimeCustom("12:00 WIB");
       setEventLocation("");
       setGmapsUrl("");
       setPartnerName("");
@@ -492,7 +502,7 @@ export default function SubmitPage() {
             />
           </div>
 
-          {/* Tanggal & Waktu */}
+          {/* Tanggal & Penulisan Waktu/Jam */}
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
             <div className="form-group">
               <label className="form-label" htmlFor="event-date">
@@ -509,18 +519,68 @@ export default function SubmitPage() {
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="event-time">
-                Waktu / Jam
+              <label className="form-label">
+                Waktu / Jam Kegiatan
               </label>
-              <input
-                id="event-time"
-                type="text"
-                className="form-input"
-                placeholder="Misal: 14:00 - 17:00 WIB"
-                value={eventTime}
-                onChange={(e) => setEventTime(e.target.value)}
-                required
-              />
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="08:00"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  style={{ flex: 1 }}
+                  required
+                />
+                <select
+                  className="form-select"
+                  value={endTimeType}
+                  onChange={(e) => setEndTimeType(e.target.value as "selesai" | "custom")}
+                  style={{ width: "130px" }}
+                >
+                  <option value="selesai">- Selesai</option>
+                  <option value="custom">- Teks Jam</option>
+                </select>
+                {endTimeType === "custom" && (
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="12:00 WIB"
+                    value={endTimeCustom}
+                    onChange={(e) => setEndTimeCustom(e.target.value)}
+                    style={{ flex: 1 }}
+                    required
+                  />
+                )}
+              </div>
+              <p className="form-hint" style={{ marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
+                💡 Contoh tampilan jam: <strong>{startTime} {endTimeType === "selesai" ? "- Selesai" : `- ${endTimeCustom}`}</strong>
+              </p>
+            </div>
+          </div>
+
+          {/* Template Urutan Tampilan */}
+          <div className="form-group">
+            <label className="form-label">
+              Template Urutan Informasi (Otomatis Tambah Emoji 📅 📍 ⏰)
+            </label>
+            <div style={{ display: "flex", gap: "0.8rem" }}>
+              <button
+                type="button"
+                className={`btn ${templateFormat === "standard" ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setTemplateFormat("standard")}
+                style={{ flex: 1, fontSize: "0.8rem", textAlign: "left" }}
+              >
+                1. 📅 Tanggal → ⏰ Jam → 📍 Tempat
+              </button>
+              <button
+                type="button"
+                className={`btn ${templateFormat === "location_first" ? "btn-primary" : "btn-secondary"}`}
+                onClick={() => setTemplateFormat("location_first")}
+                style={{ flex: 1, fontSize: "0.8rem", textAlign: "left" }}
+              >
+                2. 📍 Tempat → 📅 Tanggal → ⏰ Jam
+              </button>
             </div>
           </div>
 
