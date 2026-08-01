@@ -103,11 +103,28 @@ export default function SubmitPage() {
   const [endTimeCustom, setEndTimeCustom] = useState("");
   const [eventLocation, setEventLocation] = useState("");
   const [gmapsUrl, setGmapsUrl] = useState("");
-  const [partnerName, setPartnerName] = useState("");
+  const [selectedPartners, setSelectedPartners] = useState<string[]>([]);
+  const [customPartnerInput, setCustomPartnerInput] = useState("");
   const [eventDescription, setEventDescription] = useState("");
   const [templateFormat, setTemplateFormat] = useState<"standard" | "location_first">("standard");
 
   const [partnersList, setPartnersList] = useState<{ id: string; name: string }[]>([]);
+
+  const togglePartner = (name: string) => {
+    if (selectedPartners.includes(name)) {
+      setSelectedPartners(selectedPartners.filter((p) => p !== name));
+    } else {
+      setSelectedPartners([...selectedPartners, name]);
+    }
+  };
+
+  const addCustomPartner = () => {
+    const trimmed = customPartnerInput.trim();
+    if (trimmed && !selectedPartners.includes(trimmed)) {
+      setSelectedPartners([...selectedPartners, trimmed]);
+      setCustomPartnerInput("");
+    }
+  };
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: string } | null>(null);
 
@@ -267,7 +284,8 @@ export default function SubmitPage() {
         time: computedTime,
         location: eventLocation.trim(),
         gmapsUrl: gmapsUrl.trim(),
-        partnerName: partnerName.trim(),
+        partnerName: selectedPartners.join(", "),
+        partnerNames: selectedPartners,
         description: eventDescription.trim(),
         templateFormat,
         coverImage: coverImageURL,
@@ -641,34 +659,85 @@ export default function SubmitPage() {
             </p>
           </div>
 
-          {/* Mitra / Penyelenggara */}
+          {/* Mitra / Penyelenggara (Multi-select) */}
           <div className="form-group">
-            <label className="form-label" htmlFor="partner-name">
-              Mitra / Penyelenggara (opsional)
+            <label className="form-label">
+              Mitra / Penyelenggara (Dapat memilih lebih dari satu)
             </label>
-            {partnersList.length > 0 ? (
-              <select
-                id="partner-name"
-                className="form-select"
-                value={partnerName}
-                onChange={(e) => setPartnerName(e.target.value)}
-              >
-                <option value="">Pilih Mitra / Penyelenggara...</option>
-                {partnersList.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
+
+            {partnersList.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.8rem" }}>
+                {partnersList.map((p) => {
+                  const isSelected = selectedPartners.includes(p.name);
+                  return (
+                    <button
+                      type="button"
+                      key={p.id}
+                      onClick={() => togglePartner(p.name)}
+                      className={`btn btn-sm ${isSelected ? "btn-primary" : "btn-secondary"}`}
+                      style={{ borderRadius: "var(--radius-xl)", padding: "0.35rem 0.75rem", fontSize: "0.82rem" }}
+                    >
+                      {isSelected ? "✓ " : "+ "} {p.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Custom Partner Input */}
+            <div style={{ display: "flex", gap: "0.5rem" }}>
               <input
-                id="partner-name"
                 type="text"
                 className="form-input"
-                placeholder="Nama organisasi / mitra penyelenggara..."
-                value={partnerName}
-                onChange={(e) => setPartnerName(e.target.value)}
+                placeholder="Ketik & tambah mitra kustom..."
+                value={customPartnerInput}
+                onChange={(e) => setCustomPartnerInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustomPartner();
+                  }
+                }}
+                style={{ flex: 1 }}
               />
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={addCustomPartner}
+              >
+                + Tambah
+              </button>
+            </div>
+
+            {/* Selected Partners Badges */}
+            {selectedPartners.length > 0 && (
+              <div style={{ marginTop: "0.8rem", display: "flex", flexWrap: "wrap", gap: "0.4rem", alignItems: "center" }}>
+                <span style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>Terpilih ({selectedPartners.length}):</span>
+                {selectedPartners.map((name) => (
+                  <span
+                    key={name}
+                    style={{
+                      background: "var(--color-primary)",
+                      color: "#fff",
+                      padding: "0.2rem 0.6rem",
+                      borderRadius: "12px",
+                      fontSize: "0.8rem",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "0.4rem",
+                    }}
+                  >
+                    {name}
+                    <button
+                      type="button"
+                      onClick={() => togglePartner(name)}
+                      style={{ background: "none", border: "none", color: "#fff", cursor: "pointer", fontWeight: "bold", padding: 0, lineHeight: 1 }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
             )}
           </div>
 

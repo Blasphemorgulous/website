@@ -17,6 +17,7 @@ export interface EventItem {
   gmapsUrl?: string;
   coverImage?: string;
   partnerName?: string;
+  partnerNames?: string[];
   partnerLogo?: string;
   notulensi?: string;
   author: string;
@@ -133,13 +134,18 @@ export function EventModal({ event, onClose }: EventModalProps) {
 
           {/* Details Content */}
           <div className="event-modal-content">
-            {/* Header Meta */}
-            <div className="event-modal-header-meta">
-              {event.partnerName && (
-                <span className="event-partner-tag">
-                  {event.partnerName}
+            {/* Badges / Partners & Date */}
+            <div className="event-modal-badges">
+              {(event.partnerNames?.length
+                ? event.partnerNames
+                : event.partnerName
+                ? event.partnerName.split(",").map((s) => s.trim()).filter(Boolean)
+                : []
+              ).map((partner, idx) => (
+                <span key={idx} className="event-partner-badge">
+                  🤝 {partner}
                 </span>
-              )}
+              ))}
               <span className="event-date-badge">
                 {formattedDateString}
               </span>
