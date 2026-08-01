@@ -7,19 +7,74 @@ import { AuthProvider, useAuth } from "@/lib/AuthContext";
 function Header() {
   const { user, profile, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
+    let lastScrollY = window.scrollY;
+    let timeoutId: NodeJS.Timeout | null = null;
+
+    const startInactivityTimer = () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      // Auto-hide after 2.5 seconds of inactivity when scrolled down
+      timeoutId = setTimeout(() => {
+        if (window.scrollY > 80 && !mobileOpen) {
+          setVisible(false);
+        }
+      }, 2500);
+    };
+
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      const currentScrollY = window.scrollY;
+      const scrolledPastTop = currentScrollY > 20;
+      setIsScrolled(scrolledPastTop);
+
+      if (currentScrollY <= 20) {
+        // At top: snap back to original position, always visible
+        setVisible(true);
+        if (timeoutId) clearTimeout(timeoutId);
+      } else {
+        // Scrolled down: show header while active, then start inactivity timer to hide after 2.5s
+        setVisible(true);
+        startInactivityTimer();
+      }
+
+      lastScrollY = currentScrollY;
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      // If mouse moves near top of viewport (within 80px), reveal header
+      if (e.clientY <= 80) {
+        setVisible(true);
+        startInactivityTimer();
+      }
+    };
+
+    const handleTouch = () => {
+      if (window.scrollY > 80) {
+        setVisible(true);
+        startInactivityTimer();
+      }
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("touchstart", handleTouch, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("touchstart", handleTouch);
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [mobileOpen]);
 
   return (
-    <header className={`header ${isScrolled ? "scrolled" : ""}`}>
+    <header
+      className={`header ${isScrolled ? "scrolled" : ""} ${
+        visible ? "header-visible" : "header-hidden"
+      }`}
+    >
       <div className="header-inner">
         <a href="/" className="header-logo">
           <Image

@@ -189,7 +189,16 @@ input, textarea, select {
   justify-content: space-between;
   padding: 0 var(--space-xl);
   box-shadow: 0 4px 20px rgba(163, 45, 45, 0.3);
-  transition: background 0.3s ease, box-shadow 0.3s ease;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s ease, box-shadow 0.3s ease;
+  will-change: transform;
+}
+
+.header.header-visible {
+  transform: translateY(0);
+}
+
+.header.header-hidden {
+  transform: translateY(-100%);
 }
 
 .header.scrolled {
