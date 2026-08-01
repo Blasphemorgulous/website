@@ -90,8 +90,8 @@ export function EventModal({ event, onClose }: EventModalProps) {
 
   const currentUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/?event=${event.id}`
-      : "https://maharakyat.web.app";
+      ? `${window.location.origin}/kegiatan/${event.id}`
+      : `https://maharakyat.web.app/kegiatan/${event.id}`;
 
   const handleShareWA = () => {
     const text = encodeURIComponent(
