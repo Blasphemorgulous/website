@@ -191,56 +191,6 @@ export default function AdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const [ghTokenInput, setGhTokenInput] = useState("");
-  const [showTokenModal, setShowTokenModal] = useState(false);
-
-  useEffect(() => {
-    const saved = localStorage.getItem("github_pat");
-    if (saved) setGhTokenInput(saved);
-  }, []);
-
-  const saveToken = () => {
-    if (ghTokenInput.trim()) {
-      localStorage.setItem("github_pat", ghTokenInput.trim());
-      showToast("Token GitHub Auto-Deploy berhasil disimpan!", "success");
-      setShowTokenModal(false);
-    } else {
-      localStorage.removeItem("github_pat");
-      showToast("Token GitHub dihapus.", "info");
-      setShowTokenModal(false);
-    }
-  };
-
-  const triggerAutoDeploy = async () => {
-    try {
-      const token = process.env.NEXT_PUBLIC_GITHUB_PAT || localStorage.getItem("github_pat");
-      if (token) {
-        const res = await fetch(
-          "https://api.github.com/repos/Blasphemorgulous/website/dispatches",
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/vnd.github+json",
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ event_type: "article_published" }),
-          }
-        );
-        if (res.ok) {
-          showToast("Sinyal Auto-Deploy terkirim ke GitHub! Metadata WA sedang diperbarui di background (~35 detik).", "success");
-        } else {
-          showToast("Gagal mengirim sinyal ke GitHub. Cek token GitHub kamu di settings.", "error");
-        }
-      } else {
-        showToast("Token GitHub belum dipasang! Klik Token GitHub untuk memasang token auto-deploy.", "error");
-        setShowTokenModal(true);
-      }
-    } catch (err) {
-      console.error("Auto deploy trigger error:", err);
-    }
-  };
-
   const updateStatus = async (articleId: string, newStatus: ArticleStatus) => {
     try {
       const articleRef = doc(db, "articles", articleId);
@@ -253,18 +203,10 @@ export default function AdminPage() {
       await updateDoc(articleRef, updateData);
       setArticles((prev) => prev.filter((a) => a.id !== articleId));
 
-      if (newStatus === "published") {
-        triggerAutoDeploy();
-        showToast(
-          "Artikel diterbitkan! Auto-deploy metadata WA ke Firebase sedang berjalan (~30-40 detik).",
-          "success"
-        );
-      } else {
-        showToast(
-          `Artikel berhasil diubah ke status: ${STATUS_LABELS[newStatus]}`,
-          "success"
-        );
-      }
+      showToast(
+        `Artikel berhasil diubah ke status: ${STATUS_LABELS[newStatus]}`,
+        "success"
+      );
     } catch (error) {
       console.error("Error updating status:", error);
       showToast("Gagal mengubah status artikel.", "error");
@@ -292,7 +234,6 @@ export default function AdminPage() {
         prev.map((ev) => (ev.id === eventId ? { ...ev, status: "published" } : ev))
       );
       showToast("Jadwal Kegiatan berhasil diterbitkan!", "success");
-      triggerAutoDeploy();
     } catch (err) {
       console.error("Error approving event:", err);
       showToast("Gagal menerbitkan kegiatan.", "error");
@@ -425,21 +366,6 @@ export default function AdminPage() {
           style={{ marginRight: "0.5rem" }}
         >
           Mitra &amp; Kolaborasi
-        </button>
-        <button
-          className="btn btn-secondary"
-          onClick={() => setShowTokenModal(true)}
-          style={{ marginRight: "0.5rem" }}
-          title="Pengaturan Token GitHub Auto-Deploy"
-        >
-          Token GitHub
-        </button>
-        <button
-          className="btn btn-secondary"
-          onClick={() => triggerAutoDeploy()}
-          title="Paksa update metadata WhatsApp di Firebase untuk semua artikel terbaru"
-        >
-          Sync Metadata WA
         </button>
       </div>
 
@@ -751,33 +677,6 @@ export default function AdminPage() {
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {showTokenModal && (
-        <div className="modal-backdrop" onClick={() => setShowTokenModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "500px", padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-            <h3 style={{ marginBottom: "0.5rem" }}>Pengaturan Token GitHub Auto-Deploy</h3>
-            <p style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)", marginBottom: "1rem", lineHeight: "1.4" }}>
-              Masukkan Personal Access Token (PAT) GitHub sekali saja agar setiap kali kamu menekan Terbitkan, GitHub otomatis mem-build metadata WA dan mengunggahnya ke Firebase Hosting.
-            </p>
-            <input
-              type="password"
-              className="form-input"
-              placeholder="github_pat_11..."
-              value={ghTokenInput}
-              onChange={(e) => setGhTokenInput(e.target.value)}
-              style={{ marginBottom: "1rem", width: "100%" }}
-            />
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
-              <button className="btn btn-secondary" onClick={() => setShowTokenModal(false)}>
-                Batal
-              </button>
-              <button className="btn btn-primary" onClick={saveToken}>
-                Simpan Token
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
