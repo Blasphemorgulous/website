@@ -17,9 +17,9 @@ function Header() {
             alt="Maharakyat"
             width={180}
             height={54}
-            style={{ height: "54px", width: "auto", objectFit: "contain" }}
             priority
           />
+          <span>Maharakyat</span>
         </a>
 
         <button
