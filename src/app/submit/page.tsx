@@ -306,7 +306,8 @@ export default function SubmitPage() {
       setEndTimeCustom("12:00 WIB");
       setEventLocation("");
       setGmapsUrl("");
-      setPartnerName("");
+      setSelectedPartners([]);
+      setCustomPartnerInput("");
       setEventDescription("");
       setCoverFile(null);
       setCoverPreview("");
