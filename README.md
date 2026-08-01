@@ -7,11 +7,10 @@ Live Website: https://maharakyat.web.app
 
 ---
 
-## Dokumentasi Lengkap Proyek
+## Dokumentasi Proyek
 
-Seluruh dokumentasi teknis, fitur, struktur file, peran pengurus (admin/editor), dan panduan operasional proyek ini dapat dibaca pada file:
-
-DOKUMENTASI_WEBSITE.md (c:\Projects\maharakyat\website\DOKUMENTASI_WEBSITE.md)
+- [Dokumentasi Lengkap Internal (DOKUMENTASI_WEBSITE.md)](./DOKUMENTASI_WEBSITE.md)
+- [Dokumentasi & Informasi Publik (DOKUMENTASI_PUBLIK.md)](./DOKUMENTASI_PUBLIK.md)
 
 ---
 
