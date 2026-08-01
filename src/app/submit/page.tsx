@@ -313,7 +313,7 @@ export default function SubmitPage() {
           onClick={() => setSubmitType("article")}
           style={{ flex: 1 }}
         >
-          📝 Tulis Artikel
+          Tulis Artikel
         </button>
         <button
           type="button"
@@ -321,7 +321,7 @@ export default function SubmitPage() {
           onClick={() => setSubmitType("event")}
           style={{ flex: 1 }}
         >
-          📅 Posting Jadwal Kegiatan
+          Posting Jadwal Kegiatan
         </button>
       </div>
 
@@ -554,7 +554,7 @@ export default function SubmitPage() {
                 )}
               </div>
               <p className="form-hint" style={{ marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
-                💡 Contoh tampilan jam: <strong>{startTime} {endTimeType === "selesai" ? "- Selesai" : `- ${endTimeCustom}`}</strong>
+                Contoh tampilan jam: <strong>{startTime} {endTimeType === "selesai" ? "- Selesai" : `- ${endTimeCustom}`}</strong>
               </p>
             </div>
           </div>
@@ -562,7 +562,7 @@ export default function SubmitPage() {
           {/* Template Urutan Tampilan */}
           <div className="form-group">
             <label className="form-label">
-              Template Urutan Informasi (Otomatis Tambah Emoji 📅 📍 ⏰)
+              Template Urutan Informasi
             </label>
             <div style={{ display: "flex", gap: "0.8rem" }}>
               <button
@@ -571,7 +571,7 @@ export default function SubmitPage() {
                 onClick={() => setTemplateFormat("standard")}
                 style={{ flex: 1, fontSize: "0.8rem", textAlign: "left" }}
               >
-                1. 📅 Tanggal → ⏰ Jam → 📍 Tempat
+                1. Tanggal → Jam → Tempat
               </button>
               <button
                 type="button"
@@ -579,7 +579,7 @@ export default function SubmitPage() {
                 onClick={() => setTemplateFormat("location_first")}
                 style={{ flex: 1, fontSize: "0.8rem", textAlign: "left" }}
               >
-                2. 📍 Tempat → 📅 Tanggal → ⏰ Jam
+                2. Tempat → Tanggal → Jam
               </button>
             </div>
           </div>
@@ -613,7 +613,7 @@ export default function SubmitPage() {
               onChange={(e) => setGmapsUrl(e.target.value)}
             />
             <p className="form-hint" style={{ marginTop: "0.3rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
-              💡 Buka aplikasi Google Maps → cari lokasi → klik &ldquo;Bagikan&rdquo; → salin link dan tempel di sini.
+              Buka aplikasi Google Maps → cari lokasi → klik &ldquo;Bagikan&rdquo; → salin link dan tempel di sini.
             </p>
           </div>
 

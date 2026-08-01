@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import {
   collection,
   query,
@@ -36,6 +35,21 @@ interface Collaborator {
   id: string;
   name: string;
   logoUrl: string;
+}
+
+interface EventAdminItem {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  gmapsUrl?: string;
+  partnerName?: string;
+  description: string;
+  coverImage?: string;
+  author: string;
+  status: "pending" | "published" | "rejected";
+  createdAt?: { seconds: number };
 }
 
 const STATUS_LABELS: Record<ArticleStatus, string> = {
@@ -78,21 +92,6 @@ function compressImageToBase64(file: File): Promise<string> {
     };
     reader.onerror = (err) => reject(err);
   });
-}
-
-interface EventAdminItem {
-  id: string;
-  title: string;
-  date: string;
-  time: string;
-  location: string;
-  gmapsUrl?: string;
-  partnerName?: string;
-  description: string;
-  coverImage?: string;
-  author: string;
-  status: "pending" | "published" | "rejected";
-  createdAt?: { seconds: number };
 }
 
 export default function AdminPage() {
@@ -187,34 +186,6 @@ export default function AdminPage() {
     }
   }, [activeTab, profile, section]);
 
-  const handleApproveEvent = async (eventId: string) => {
-    try {
-      await updateDoc(doc(db, "events", eventId), {
-        status: "published",
-      });
-      setEventsList((prev) =>
-        prev.map((ev) => (ev.id === eventId ? { ...ev, status: "published" } : ev))
-      );
-      showToast("Jadwal Kegiatan berhasil diterbitkan!", "success");
-      triggerAutoDeploy();
-    } catch (err) {
-      console.error("Error approving event:", err);
-      showToast("Gagal menerbitkan kegiatan.", "error");
-    }
-  };
-
-  const handleDeleteEvent = async (eventId: string) => {
-    if (!window.confirm("Hapus jadwal kegiatan ini?")) return;
-    try {
-      await deleteDoc(doc(db, "events", eventId));
-      setEventsList((prev) => prev.filter((ev) => ev.id !== eventId));
-      showToast("Jadwal Kegiatan berhasil dihapus.", "success");
-    } catch (err) {
-      console.error("Error deleting event:", err);
-      showToast("Gagal menghapus kegiatan.", "error");
-    }
-  };
-
   const showToast = (message: string, type: string) => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
@@ -257,12 +228,12 @@ export default function AdminPage() {
           }
         );
         if (res.ok) {
-          showToast("🚀 Sinyal Auto-Deploy terkirim ke GitHub! Metadata WA sedang diperbarui di background (~35 detik).", "success");
+          showToast("Sinyal Auto-Deploy terkirim ke GitHub! Metadata WA sedang diperbarui di background (~35 detik).", "success");
         } else {
           showToast("Gagal mengirim sinyal ke GitHub. Cek token GitHub kamu di settings.", "error");
         }
       } else {
-        showToast("⚠️ Token GitHub belum dipasang! Klik '⚙️ Token GitHub' untuk memasang token auto-deploy.", "error");
+        showToast("Token GitHub belum dipasang! Klik Token GitHub untuk memasang token auto-deploy.", "error");
         setShowTokenModal(true);
       }
     } catch (err) {
@@ -309,6 +280,34 @@ export default function AdminPage() {
     } catch (error) {
       console.error("Error deleting article:", error);
       showToast("Gagal menghapus artikel.", "error");
+    }
+  };
+
+  const handleApproveEvent = async (eventId: string) => {
+    try {
+      await updateDoc(doc(db, "events", eventId), {
+        status: "published",
+      });
+      setEventsList((prev) =>
+        prev.map((ev) => (ev.id === eventId ? { ...ev, status: "published" } : ev))
+      );
+      showToast("Jadwal Kegiatan berhasil diterbitkan!", "success");
+      triggerAutoDeploy();
+    } catch (err) {
+      console.error("Error approving event:", err);
+      showToast("Gagal menerbitkan kegiatan.", "error");
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    if (!window.confirm("Hapus jadwal kegiatan ini?")) return;
+    try {
+      await deleteDoc(doc(db, "events", eventId));
+      setEventsList((prev) => prev.filter((ev) => ev.id !== eventId));
+      showToast("Jadwal Kegiatan berhasil dihapus.", "success");
+    } catch (err) {
+      console.error("Error deleting event:", err);
+      showToast("Gagal menghapus kegiatan.", "error");
     }
   };
 
@@ -401,7 +400,7 @@ export default function AdminPage() {
     <div className="admin-page animate-fade-in">
       <h1>Panel Redaksi</h1>
       <p className="admin-subtitle">
-        Kelola artikel dan mitra kolaborasi Maharakyat.
+        Kelola artikel, jadwal kegiatan, dan mitra kolaborasi Maharakyat.
       </p>
 
       {/* Main Section Selector */}
@@ -414,6 +413,13 @@ export default function AdminPage() {
           Kelola Artikel
         </button>
         <button
+          className={`btn ${section === "events" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSection("events")}
+          style={{ marginRight: "0.5rem" }}
+        >
+          Kelola Kegiatan
+        </button>
+        <button
           className={`btn ${section === "collaborations" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSection("collaborations")}
           style={{ marginRight: "0.5rem" }}
@@ -421,28 +427,19 @@ export default function AdminPage() {
           Mitra &amp; Kolaborasi
         </button>
         <button
-          className={`btn ${section === "events" ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => setSection("events")}
-          style={{ marginRight: "0.5rem" }}
-        >
-          📅 Kelola Kegiatan
-        </button>
-        <button
           className="btn btn-secondary"
           onClick={() => setShowTokenModal(true)}
           style={{ marginRight: "0.5rem" }}
           title="Pengaturan Token GitHub Auto-Deploy"
         >
-          ⚙️ Token GitHub
+          Token GitHub
         </button>
         <button
           className="btn btn-secondary"
-          onClick={() => {
-            triggerAutoDeploy();
-          }}
+          onClick={() => triggerAutoDeploy()}
           title="Paksa update metadata WhatsApp di Firebase untuk semua artikel terbaru"
         >
-          ⚡ Sync Metadata WA
+          Sync Metadata WA
         </button>
       </div>
 
@@ -568,10 +565,94 @@ export default function AdminPage() {
             </div>
           )}
         </>
+      ) : section === "events" ? (
+        /* KELOLA KEGIATAN PANEL */
+        <div className="admin-events-panel">
+          <h2>Daftar Posting Jadwal Kegiatan</h2>
+          <p style={{ color: "var(--color-text-secondary)", marginBottom: "1.5rem", fontSize: "0.9rem" }}>
+            Tinjau dan terbitkan jadwal kegiatan komunitas untuk ditayangkan di halaman utama.
+          </p>
+
+          {fetching ? (
+            <div style={{ textAlign: "center", padding: "2rem" }}>
+              <div className="spinner" style={{ margin: "0 auto" }} />
+            </div>
+          ) : eventsList.length === 0 ? (
+            <div className="admin-empty">
+              <p>Belum ada postingan kegiatan yang dikirim.</p>
+            </div>
+          ) : (
+            <div className="admin-events-list" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+              {eventsList.map((ev) => (
+                <div
+                  key={ev.id}
+                  style={{
+                    background: "var(--color-bg-card)",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "1.2rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.8rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
+                    <div>
+                      <span
+                        className={`admin-status-badge ${
+                          ev.status === "published" ? "status-published" : "status-pending"
+                        }`}
+                        style={{ marginBottom: "0.4rem", display: "inline-block" }}
+                      >
+                        {ev.status === "published" ? "Terbit" : "Menunggu Ditinjau"}
+                      </span>
+                      <h3 style={{ fontSize: "1.1rem", margin: "0.2rem 0", color: "var(--color-text)" }}>
+                        {ev.title}
+                      </h3>
+                      <p style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
+                        Tanggal: {ev.date} | Waktu: {ev.time} | Lokasi: {ev.location}
+                        {ev.partnerName && ` | Mitra: ${ev.partnerName}`}
+                        {` | Pengirim: ${ev.author}`}
+                      </p>
+                    </div>
+
+                    {ev.coverImage && (
+                      <img
+                        src={ev.coverImage}
+                        alt={ev.title}
+                        style={{ width: 100, height: 60, objectFit: "cover", borderRadius: "var(--radius-sm)" }}
+                      />
+                    )}
+                  </div>
+
+                  <p style={{ fontSize: "0.9rem", color: "var(--color-text)", lineHeight: "1.4" }}>
+                    {ev.description}
+                  </p>
+
+                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                    {ev.status !== "published" && (
+                      <button
+                        className="btn btn-primary btn-sm"
+                        onClick={() => handleApproveEvent(ev.id)}
+                      >
+                        Terbitkan Kegiatan
+                      </button>
+                    )}
+                    <button
+                      className="btn btn-danger btn-sm"
+                      onClick={() => handleDeleteEvent(ev.id)}
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
         /* SECTION: COLLABORATIONS */
         <div className="admin-collaborations-section">
-          {/* Add Collaborator Form */}
           <form onSubmit={handleAddCollaborator} className="comment-form" style={{ marginBottom: "2rem" }}>
             <h3 style={{ fontSize: "1.1rem", marginBottom: "1rem", color: "var(--color-text)" }}>
               Tambah Mitra / Kolaborator Baru
@@ -620,19 +701,22 @@ export default function AdminPage() {
             </button>
           </form>
 
-          {/* List Collaborators */}
-          <h3 style={{ fontSize: "1.2rem", marginBottom: "1rem", color: "var(--color-text)" }}>
-            Daftar Mitra Kolaborasi ({collaborators.length})
-          </h3>
-
           {fetching ? (
-            <div className="loading-page">
-              <div className="spinner" />
+            <div style={{ textAlign: "center", padding: "2rem" }}>
+              <div className="spinner" style={{ margin: "0 auto" }} />
             </div>
           ) : collaborators.length === 0 ? (
-            <p style={{ color: "var(--color-text-muted)" }}>Belum ada mitra kolaborasi yang ditambahkan.</p>
+            <div className="admin-empty">
+              <p>Belum ada mitra kolaborasi yang ditambahkan.</p>
+            </div>
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1rem" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                gap: "1rem",
+              }}
+            >
               {collaborators.map((c) => (
                 <div
                   key={c.id}
@@ -673,9 +757,9 @@ export default function AdminPage() {
       {showTokenModal && (
         <div className="modal-backdrop" onClick={() => setShowTokenModal(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "500px", padding: "1.5rem", borderRadius: "var(--radius-lg)" }}>
-            <h3 style={{ marginBottom: "0.5rem" }}>⚙️ Pengaturan Token GitHub Auto-Deploy</h3>
+            <h3 style={{ marginBottom: "0.5rem" }}>Pengaturan Token GitHub Auto-Deploy</h3>
             <p style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)", marginBottom: "1rem", lineHeight: "1.4" }}>
-              Masukkan <strong>Personal Access Token (PAT) GitHub</strong> sekali saja agar setiap kali kamu menekan &ldquo;Terbitkan&rdquo;, GitHub otomatis mem-build metadata WA dan mengunggahnya ke Firebase Hosting.
+              Masukkan Personal Access Token (PAT) GitHub sekali saja agar setiap kali kamu menekan Terbitkan, GitHub otomatis mem-build metadata WA dan mengunggahnya ke Firebase Hosting.
             </p>
             <input
               type="password"

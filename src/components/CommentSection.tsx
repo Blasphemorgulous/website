@@ -364,7 +364,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
   return (
     <section className="comment-section">
       <h3 className="comment-title">
-        💬 Diskusi &amp; Komentar ({comments.length})
+        Diskusi &amp; Komentar ({comments.length})
       </h3>
 
       {/* Form Tambah Komentar Utama */}
@@ -390,7 +390,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
           />
         </div>
 
-        {error && <p className="comment-error">⚠️ {error}</p>}
+        {error && <p className="comment-error">{error}</p>}
 
         <button
           type="submit"

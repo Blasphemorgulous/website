@@ -95,7 +95,7 @@ export function EventModal({ event, onClose }: EventModalProps) {
 
   const handleShareWA = () => {
     const text = encodeURIComponent(
-      `*Jadwal Kegiatan: ${event.title}*\n\n📅 ${formattedDateString}\n⏰ ${event.time}\n📍 ${event.location}\n\nLihat detail kegiatan di Maharakyat:\n${currentUrl}`
+      `*Jadwal Kegiatan: ${event.title}*\n\nTanggal: ${formattedDateString}\nWaktu: ${event.time}\nLokasi: ${event.location}\n\nLihat detail kegiatan di Maharakyat:\n${currentUrl}`
     );
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };
@@ -136,11 +136,11 @@ export function EventModal({ event, onClose }: EventModalProps) {
             <div className="event-modal-header-meta">
               {event.partnerName && (
                 <span className="event-partner-tag">
-                  🤝 {event.partnerName}
+                  {event.partnerName}
                 </span>
               )}
               <span className="event-date-badge">
-                📅 {formattedDateString}
+                {formattedDateString}
               </span>
             </div>
 
@@ -149,7 +149,6 @@ export function EventModal({ event, onClose }: EventModalProps) {
             {/* Event Time & Location Bar */}
             <div className="event-modal-info-box">
               <div className="event-info-item">
-                <span className="event-info-icon">⏰</span>
                 <div>
                   <strong>Waktu:</strong>
                   <p>{event.time}</p>
@@ -157,7 +156,6 @@ export function EventModal({ event, onClose }: EventModalProps) {
               </div>
 
               <div className="event-info-item">
-                <span className="event-info-icon">📍</span>
                 <div>
                   <strong>Lokasi Tempat:</strong>
                   <p>{event.location}</p>
@@ -168,7 +166,7 @@ export function EventModal({ event, onClose }: EventModalProps) {
                       rel="noopener noreferrer"
                       className="gmaps-link-btn"
                     >
-                      🗺️ Buka di Google Maps ↗
+                      Buka di Google Maps ↗
                     </a>
                   )}
                 </div>
@@ -191,13 +189,13 @@ export function EventModal({ event, onClose }: EventModalProps) {
                   rel="noopener noreferrer"
                   className="btn btn-calendar-google"
                 >
-                  📅 Google Calendar
+                  Google Calendar
                 </a>
                 <button
                   className="btn btn-calendar-ical"
                   onClick={() => downloadIcsFile(calendarData)}
                 >
-                  📥 Simpan ke HP (.ics)
+                  Simpan ke HP (.ics)
                 </button>
               </div>
             </div>
@@ -212,7 +210,7 @@ export function EventModal({ event, onClose }: EventModalProps) {
               </button>
             </div>
             {toastMessage && (
-              <p className="toast-inline">✅ {toastMessage}</p>
+              <p className="toast-inline">{toastMessage}</p>
             )}
           </div>
         </div>

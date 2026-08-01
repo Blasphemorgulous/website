@@ -33,16 +33,15 @@ export function EventCard({ event, onClick }: EventCardProps) {
           />
           {event.partnerName && (
             <span className="event-card-partner-badge">
-              🤝 {event.partnerName}
+              {event.partnerName}
             </span>
           )}
         </div>
       ) : (
         <div className="event-card-cover-placeholder">
-          <span className="event-placeholder-icon">📅</span>
           {event.partnerName && (
             <span className="event-card-partner-badge">
-              🤝 {event.partnerName}
+              {event.partnerName}
             </span>
           )}
         </div>
@@ -50,13 +49,13 @@ export function EventCard({ event, onClick }: EventCardProps) {
 
       <div className="event-card-body">
         <div className="event-card-date-bar">
-          <span className="event-date-chip">📅 {formattedDate}</span>
-          <span className="event-time-chip">⏰ {event.time}</span>
+          <span className="event-date-chip">{formattedDate}</span>
+          <span className="event-time-chip">{event.time}</span>
         </div>
 
         <h3 className="event-card-title">{event.title}</h3>
 
-        <p className="event-card-location">📍 {event.location}</p>
+        <p className="event-card-location">{event.location}</p>
 
         <div className="event-card-footer">
           <span className="btn-detail-link">Detail Kegiatan &amp; Kalender ↗</span>

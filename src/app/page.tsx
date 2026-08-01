@@ -130,7 +130,7 @@ export default function HomePage() {
       {events.length > 0 && (
         <section className="agenda-section">
           <div className="agenda-header">
-            <h2>📅 Agenda &amp; Jadwal Kegiatan</h2>
+            <h2>Agenda &amp; Jadwal Kegiatan</h2>
             <span className="agenda-subtitle">
               Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP
             </span>
@@ -151,7 +151,7 @@ export default function HomePage() {
       {/* Filter & Search Bar */}
       <div className="filter-container">
         <div className="search-box">
-          <span className="search-icon">🔍</span>
+          <span className="search-icon">Search</span>
           <input
             type="text"
             className="search-input"
@@ -190,7 +190,6 @@ export default function HomePage() {
         </div>
       ) : filteredArticles.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">🔍</div>
           <h3>Tidak Ada Artikel Ditemukan</h3>
           <p>
             {searchQuery || activeCategory !== "Semua"
@@ -221,7 +220,7 @@ export default function HomePage() {
                       {article.category}
                     </span>
                     <span className="article-card-readtime">
-                      ⏱️ {readTime} min baca
+                      {readTime} min baca
                     </span>
                   </div>
                   <h2 className="article-card-title">{article.title}</h2>
