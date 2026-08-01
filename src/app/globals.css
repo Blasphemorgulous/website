@@ -188,22 +188,13 @@ input, textarea, select {
   justify-content: space-between;
   padding: 0 var(--space-xl);
   box-shadow: 0 4px 20px rgba(163, 45, 45, 0.3);
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), background 0.3s ease, box-shadow 0.3s ease;
-  will-change: transform;
-}
-
-.header.header-visible {
-  transform: translateY(0);
-}
-
-.header.header-hidden {
-  transform: translateY(-100%);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
 }
 
 .header.scrolled {
-  background: rgba(163, 45, 45, 0.96);
+  background: rgba(163, 45, 45, 0.95);
   backdrop-filter: blur(12px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 
 .header-inner {
