@@ -470,16 +470,82 @@ export default function AdminPage() {
             </div>
           ) : (
             <div className="admin-article-list">
-              {articles.map((article) => {
-                const isExpanded = expandedId === article.id;
-                return (
-                  <div key={article.id} className="admin-article-item">
-                    <div
-                      className="admin-article-header"
+              {articles.map((article) => (
+                <div key={article.id} className="admin-article-item">
+                  <div className="admin-article-content">
+                    <h3 className="admin-article-title">{article.title}</h3>
+                    <div className="admin-article-meta">
+                      <span>{article.author}</span>
+                      <span>•</span>
+                      <span>{article.category}</span>
+                      <span>•</span>
+                      <span>{formatDate(article.submittedAt)}</span>
+                      <span className={`status-badge ${STATUS_CLASSES[article.status]}`}>
+                        {STATUS_LABELS[article.status]}
+                      </span>
+                    </div>
+
+                    {expandedId === article.id && (
+                      <div
+                        style={{
+                          marginTop: "1rem",
+                          padding: "1rem",
+                          background: "var(--color-bg-elevated)",
+                          borderRadius: "var(--radius-md)",
+                          fontSize: "0.9rem",
+                          lineHeight: "1.7",
+                          color: "var(--color-text-secondary)",
+                          maxHeight: "300px",
+                          overflowY: "auto",
+                          whiteSpace: "pre-wrap",
+                        }}
+                      >
+                        {article.body}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="admin-article-actions">
+                    <button
+                      className="btn btn-secondary btn-sm"
                       onClick={() =>
-                        setExpandedId(isExpanded ? null : article.id)
+                        setExpandedId(
+                          expandedId === article.id ? null : article.id
+                        )
                       }
                     >
+                      {expandedId === article.id ? "Tutup" : "Preview"}
+                    </button>
+                    {activeTab === "pending" && (
+                      <>
+                        <button
+                          className="btn btn-success btn-sm"
+                          onClick={() => updateStatus(article.id, "published")}
+                        >
+                          Terbitkan
+                        </button>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            updateStatus(article.id, "needs_revision")
+                          }
+                        >
+                          Revisi
+                        </button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => updateStatus(article.id, "rejected")}
+                        >
+                          Tolak
+                        </button>
+                      </>
+                    )}
+                    {activeTab === "needs_revision" && (
+                      <button
+                        className="btn btn-success btn-sm"
+                        onClick={() => updateStatus(article.id, "published")}
+                      >
+                        Terbitkan
                       </button>
                     )}
                     {activeTab === "rejected" && (
