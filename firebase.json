@@ -45,6 +45,10 @@
       {
         "source": "/kategori/**",
         "destination": "/kategori/default.html"
+      },
+      {
+        "source": "/kegiatan/**",
+        "destination": "/kegiatan/default.html"
       }
     ]
   },

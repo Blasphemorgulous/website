@@ -12,9 +12,23 @@ export function KegiatanClientView({ eventId }: { eventId: string }) {
   const router = useRouter();
 
   useEffect(() => {
+    let targetId = eventId;
+    if (typeof window !== "undefined") {
+      const fullPath = decodeURIComponent(window.location.pathname);
+      const match = fullPath.match(/\/kegiatan\/([^/?#]+)/);
+      if (match && match[1]) {
+        targetId = match[1].replace(/\/$/, "").trim();
+      }
+    }
+
+    if (!targetId || targetId === "default") {
+      setLoading(false);
+      return;
+    }
+
     const fetchEvent = async () => {
       try {
-        const snap = await getDoc(doc(db, "events", eventId));
+        const snap = await getDoc(doc(db, "events", targetId));
         if (snap.exists()) {
           setEventData({ id: snap.id, ...snap.data() } as EventItem);
         }
@@ -24,7 +38,8 @@ export function KegiatanClientView({ eventId }: { eventId: string }) {
         setLoading(false);
       }
     };
-    if (eventId) fetchEvent();
+
+    fetchEvent();
   }, [eventId]);
 
   const handleClose = () => {
