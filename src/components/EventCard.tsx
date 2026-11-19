@@ -59,6 +59,14 @@ export function EventCard({ event, onClick }: EventCardProps) {
               📝 Ada Notulensi
             </span>
           )}
+          {event.articleSlug && (
+            <span
+              className="event-time-chip"
+              style={{ background: "rgba(178, 34, 34, 0.2)", color: "var(--color-primary-light)", fontWeight: 600 }}
+            >
+              📖 Ada Artikel Kajian
+            </span>
+          )}
           {(event.attendees || 0) > 0 && (
             <span className="event-time-chip" title="Jumlah konfirmasi hadir">
               👥 {event.attendees} hadir

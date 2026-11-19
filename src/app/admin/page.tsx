@@ -18,7 +18,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
 import { RichEditor } from "@/components/RichEditor";
 import { ArticleBody } from "@/components/ArticleBody";
-import { cleanExcerpt } from "@/lib/utils";
+import { cleanExcerpt, splitSources } from "@/lib/utils";
 import { uploadImageFile } from "@/lib/imageUpload";
 
 type ArticleStatus = "pending" | "published" | "needs_revision" | "rejected";
@@ -76,6 +76,7 @@ interface EventAdminItem {
   coverImage?: string;
   archived?: boolean;
   attendees?: number;
+  articleSlug?: string;
   author: string;
   status: "pending" | "published" | "rejected";
   createdAt?: { seconds: number };
@@ -159,6 +160,8 @@ export default function AdminPage() {
   const [editNotulensi, setEditNotulensi] = useState("");
   const [editDate, setEditDate] = useState("");
   const [editTime, setEditTime] = useState("");
+  const [editEventArticleSlug, setEditEventArticleSlug] = useState("");
+  const [publishedArticleOptions, setPublishedArticleOptions] = useState<{ slug: string; title: string }[]>([]);
 
   // Collaborations state
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
@@ -260,6 +263,9 @@ export default function AdminPage() {
       });
 
       publishedList.sort((a, b) => b.score - a.score);
+      setPublishedArticleOptions(
+        publishedList.map((a) => ({ slug: a.slug, title: a.title }))
+      );
 
       const pendingEvents = evSnap.docs.filter((d) => d.data().status === "pending").length;
       const repList = comSnap.docs
@@ -410,7 +416,7 @@ export default function AdminPage() {
     setEditCoverImage(article.coverImage || "");
     setEditCategory(article.category);
     setEditBody(article.body);
-    setEditSource(article.source || "");
+    setEditSource(splitSources(article.source).join("\n"));
   };
 
   const handleEditCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -487,11 +493,18 @@ export default function AdminPage() {
         notulensi: editNotulensi.trim(),
         date: editDate.trim(),
         time: editTime.trim(),
+        articleSlug: editEventArticleSlug.trim(),
       });
       setEventsList((prev) =>
         prev.map((ev) =>
           ev.id === eventId
-            ? { ...ev, notulensi: editNotulensi.trim(), date: editDate.trim(), time: editTime.trim() }
+            ? {
+                ...ev,
+                notulensi: editNotulensi.trim(),
+                date: editDate.trim(),
+                time: editTime.trim(),
+                articleSlug: editEventArticleSlug.trim(),
+              }
             : ev
         )
       );
@@ -930,13 +943,19 @@ export default function AdminPage() {
                           onChange={setEditBody}
                           resetKey={article.id}
                         />
-                        <input
-                          type="text"
-                          className="form-input"
-                          value={editSource}
-                          onChange={(e) => setEditSource(e.target.value)}
-                          placeholder="Sumber (opsional)"
-                        />
+                        <div>
+                          <label className="form-label" style={{ fontSize: "0.8rem" }}>
+                            Sumber / Referensi (Satu sumber per baris — tekan Enter untuk baris baru)
+                          </label>
+                          <textarea
+                            className="form-textarea"
+                            rows={4}
+                            style={{ minHeight: "110px" }}
+                            value={editSource}
+                            onChange={(e) => setEditSource(e.target.value)}
+                            placeholder="Tulis satu sumber/referensi per baris..."
+                          />
+                        </div>
                         <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                           <button className="btn btn-secondary btn-sm" onClick={() => setEditingArticleId(null)}>
                             Batal
@@ -1170,6 +1189,24 @@ export default function AdminPage() {
                         />
                       </div>
 
+                      <div>
+                        <label className="form-label" style={{ fontSize: "0.8rem" }}>
+                          Tautkan Artikel Hasil Kajian / Liputan (Opsional)
+                        </label>
+                        <select
+                          className="form-select"
+                          value={editEventArticleSlug}
+                          onChange={(e) => setEditEventArticleSlug(e.target.value)}
+                        >
+                          <option value="">-- Tidak ditautkan ke artikel --</option>
+                          {publishedArticleOptions.map((art) => (
+                            <option key={art.slug} value={art.slug}>
+                              {art.title}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
                       <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
                         <button
                           className="btn btn-secondary btn-sm"
@@ -1186,10 +1223,24 @@ export default function AdminPage() {
                       </div>
                     </div>
                   ) : (
-                    ev.notulensi && (
+                    (ev.notulensi || ev.articleSlug) && (
                       <div style={{ background: "rgba(255, 255, 255, 0.03)", border: "1px solid var(--color-border)", padding: "0.8rem 1rem", borderRadius: "var(--radius-sm)", fontSize: "0.85rem" }}>
-                        <strong style={{ color: "var(--color-primary-light)", display: "block", marginBottom: "0.3rem" }}>Notulensi / Catatan Kegiatan:</strong>
-                        <p style={{ margin: 0, color: "var(--color-text-secondary)", whiteSpace: "pre-wrap" }}>{ev.notulensi}</p>
+                        {ev.notulensi && (
+                          <>
+                            <strong style={{ color: "var(--color-primary-light)", display: "block", marginBottom: "0.3rem" }}>Notulensi / Catatan Kegiatan:</strong>
+                            <p style={{ margin: 0, color: "var(--color-text-secondary)", whiteSpace: "pre-wrap" }}>{ev.notulensi}</p>
+                          </>
+                        )}
+                        {ev.articleSlug && (
+                          <div style={{ marginTop: ev.notulensi ? "0.5rem" : 0 }}>
+                            <a
+                              href={`/artikel/${ev.articleSlug}`}
+                              style={{ color: "var(--color-primary-light)", fontWeight: 600, textDecoration: "underline" }}
+                            >
+                              📖 Tertaut ke Artikel Hasil Kajian ↗
+                            </a>
+                          </div>
+                        )}
                       </div>
                     )
                   )}
@@ -1203,9 +1254,10 @@ export default function AdminPage() {
                           setEditNotulensi(ev.notulensi || "");
                           setEditDate(ev.date || "");
                           setEditTime(ev.time || "");
+                          setEditEventArticleSlug(ev.articleSlug || "");
                         }}
                       >
-                        {ev.notulensi ? "Edit Notulensi & Jam" : "+ Isi Notulensi / Ubah Jam"}
+                        {ev.notulensi || ev.articleSlug ? "Edit Notulensi, Jam & Artikel" : "+ Isi Notulensi / Tautkan Artikel"}
                       </button>
                     )}
                     {ev.status === "published" && (

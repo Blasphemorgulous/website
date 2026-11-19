@@ -13,7 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
-import { cleanExcerpt } from "@/lib/utils";
+import { cleanExcerpt, splitSources } from "@/lib/utils";
 import { RichEditor } from "@/components/RichEditor";
 import { compressImageToBase64, uploadToCloudHost } from "@/lib/imageUpload";
 
@@ -267,7 +267,7 @@ export default function SubmitPage() {
     setCategory(art.category);
     setBody(art.body);
     setEditorResetKey((k) => k + 1);
-    setSource(art.source || "");
+    setSource(splitSources(art.source).join("\n"));
     setKeywords(art.keywords || []);
     setCoverFile(null);
     setExistingCoverUrl(art.coverImage || "");
@@ -834,13 +834,17 @@ export default function SubmitPage() {
           {/* Sumber */}
           <div className="form-group">
             <label className="form-label" htmlFor="source">
-              Sumber (opsional)
+              Sumber / Referensi (opsional)
             </label>
-            <input
+            <p style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", margin: "0 0 0.4rem" }}>
+              Tekan <strong>Enter</strong> untuk memisahkan tiap sumber ke baris baru.
+            </p>
+            <textarea
               id="source"
-              type="text"
-              className="form-input"
-              placeholder="URL atau referensi sumber..."
+              className="form-textarea"
+              rows={4}
+              style={{ minHeight: "110px" }}
+              placeholder={"Tulis satu sumber per baris, misal:\nUndang-Undang Nomor 27 Tahun 2022\nhttps://peraturan.bpk.go.id/..."}
               value={source}
               onChange={(e) => setSource(e.target.value)}
             />

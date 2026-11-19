@@ -149,7 +149,6 @@ function Footer() {
           <a href="/">Beranda</a>
           <a href="/about">Tentang</a>
           <a href="/submit">Tulis Artikel</a>
-          <a href="/feed.xml" target="_blank" rel="noopener noreferrer">RSS</a>
         </div>
         <p className="footer-text">
           &copy; {new Date().getFullYear()} Maharakyat. Platform publikasi

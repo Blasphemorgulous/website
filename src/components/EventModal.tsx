@@ -25,6 +25,7 @@ export interface EventItem {
   templateFormat?: "standard" | "location_first";
   archived?: boolean;
   attendees?: number;
+  articleSlug?: string;
   author: string;
   createdAt?: { seconds: number };
 }
@@ -247,6 +248,19 @@ export function EventModal({ event, onClose }: EventModalProps) {
               <div className="event-modal-notulensi" style={{ marginTop: "1rem", background: "rgba(255, 255, 255, 0.03)", padding: "1rem", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
                 <h3 style={{ color: "var(--color-primary-light)", fontSize: "0.95rem", marginBottom: "0.4rem", fontWeight: 700 }}>Notulensi / Catatan Hasil Kegiatan</h3>
                 <p style={{ whiteSpace: "pre-wrap", color: "var(--color-text-secondary)", fontSize: "0.88rem", lineHeight: "1.6", margin: 0 }}>{event.notulensi}</p>
+              </div>
+            )}
+
+            {/* Tautan Artikel Hasil Kajian / Liputan */}
+            {event.articleSlug && (
+              <div style={{ marginTop: "1rem" }}>
+                <a
+                  href={`/artikel/${event.articleSlug}`}
+                  className="btn btn-primary btn-full"
+                  style={{ display: "inline-flex", justifyContent: "center", alignItems: "center", gap: "0.4rem", textDecoration: "none" }}
+                >
+                  📖 Baca Artikel Hasil Kajian / Liputan ↗
+                </a>
               </div>
             )}
 

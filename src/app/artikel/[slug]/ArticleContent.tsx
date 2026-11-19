@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { getReadingTime } from "@/lib/utils";
+import { getReadingTime, splitSources, cleanExcerpt } from "@/lib/utils";
 import { CommentSection } from "@/components/CommentSection";
-import { ArticleBody, extractHeadings } from "@/components/ArticleBody";
+import { ArticleBody, extractHeadings, parseInlineMarkdown } from "@/components/ArticleBody";
+import { QuoteCardModal } from "@/components/QuoteCardModal";
 import { doc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+
+const BOOKMARKS_KEY = "maharakyat_bookmarks";
 
 interface ArticleData {
   id: string;
@@ -35,6 +38,11 @@ export function ArticleContent({
 }) {
   const [toastMessage, setToastMessage] = useState("");
   const [fontStep, setFontStep] = useState(1);
+  const [readProgress, setReadProgress] = useState(0);
+  const [showBackTop, setShowBackTop] = useState(false);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
+  const [selectedQuote, setSelectedQuote] = useState("");
   const headings = extractHeadings(article.body);
 
   useEffect(() => {
@@ -43,6 +51,60 @@ export function ArticleContent({
       if (Number.isInteger(saved) && saved >= 0 && saved < FONT_SCALES.length) setFontStep(saved);
     } catch {}
   }, []);
+
+  // Reading progress bar & Back-to-top button listener
+  useEffect(() => {
+    const onScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      setReadProgress(pct);
+      setShowBackTop(scrollTop > 420);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Load bookmark status
+  useEffect(() => {
+    if (!article?.slug) return;
+    try {
+      const raw = localStorage.getItem(BOOKMARKS_KEY);
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      setIsBookmarked(list.includes(article.slug));
+    } catch {}
+  }, [article?.slug]);
+
+  const handleToggleBookmark = () => {
+    if (!article?.slug) return;
+    try {
+      const raw = localStorage.getItem(BOOKMARKS_KEY);
+      const list: string[] = raw ? JSON.parse(raw) : [];
+      let next: string[];
+      if (list.includes(article.slug)) {
+        next = list.filter((s) => s !== article.slug);
+        setIsBookmarked(false);
+        setToastMessage("Dihapus dari daftar bacaan tersimpan.");
+      } else {
+        next = [article.slug, ...list];
+        setIsBookmarked(true);
+        setToastMessage("Disimpan ke daftar bacaan!");
+      }
+      localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next));
+      setTimeout(() => setToastMessage(""), 3000);
+    } catch {}
+  };
+
+  const handleOpenQuoteCard = () => {
+    const sel = typeof window !== "undefined" ? window.getSelection()?.toString().trim() || "" : "";
+    if (sel && sel.length >= 10) {
+      setSelectedQuote(sel.slice(0, 400));
+    } else {
+      setSelectedQuote(cleanExcerpt(article.body || article.excerpt));
+    }
+    setQuoteModalOpen(true);
+  };
 
   const changeFont = (delta: number) => {
     const next = Math.min(FONT_SCALES.length - 1, Math.max(0, fontStep + delta));
@@ -163,10 +225,16 @@ export function ArticleContent({
   };
 
   return (
-    <article
-      className="article-detail animate-fade-in"
-      style={{ ["--article-scale" as string]: FONT_SCALES[fontStep] }}
-    >
+    <>
+      {/* Reading Progress Bar */}
+      <div className="reading-progress-track" aria-hidden="true">
+        <div className="reading-progress-bar" style={{ width: `${readProgress}%` }} />
+      </div>
+
+      <article
+        className="article-detail animate-fade-in"
+        style={{ ["--article-scale" as string]: FONT_SCALES[fontStep] }}
+      >
       <div className="article-detail-header">
         <a
           href={`/kategori/${encodeURIComponent(article.category.toLowerCase())}`}
@@ -246,11 +314,45 @@ export function ArticleContent({
         </div>
       )}
 
-      {article.source && (
-        <div className="article-detail-source">
-          <strong>Sumber:</strong> {article.source}
-        </div>
-      )}
+      {article.source && (() => {
+        const items = splitSources(article.source);
+        if (items.length === 0) return null;
+        const renderSourceItem = (item: string) => {
+          // Ubah URL telanjang menjadi link yang bisa diklik
+          const parts = item.split(/(https?:\/\/[^\s]+)/g);
+          return parts.map((part, i) =>
+            /^https?:\/\//i.test(part) ? (
+              <a
+                key={i}
+                href={part}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "var(--color-primary-light)", textDecoration: "underline" }}
+              >
+                {part}
+              </a>
+            ) : (
+              <React.Fragment key={i}>{parseInlineMarkdown(part)}</React.Fragment>
+            )
+          );
+        };
+        return (
+          <div className="article-detail-source">
+            <strong style={{ display: "block", marginBottom: items.length > 1 ? "0.5rem" : "0.25rem" }}>
+              Sumber &amp; Referensi:
+            </strong>
+            {items.length === 1 ? (
+              <p style={{ margin: 0 }}>{renderSourceItem(items[0])}</p>
+            ) : (
+              <ol className="article-source-list">
+                {items.map((item, idx) => (
+                  <li key={idx}>{renderSourceItem(item)}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Share & Vote Buttons */}
       <div className="share-section">
@@ -292,6 +394,27 @@ export function ArticleContent({
             title="Salin Tautan"
           >
             Salin Link
+          </button>
+          <button
+            type="button"
+            className="share-btn share-copy"
+            onClick={handleOpenQuoteCard}
+            title="Blok kalimat di artikel lalu klik ini untuk membuat poster kutipan"
+          >
+            🖼️ Kutipan
+          </button>
+          <button
+            type="button"
+            className={`share-btn share-copy ${isBookmarked ? "active" : ""}`}
+            onClick={handleToggleBookmark}
+            title="Simpan artikel ke daftar bacaan di perangkat ini"
+            style={
+              isBookmarked
+                ? { borderColor: "var(--color-primary)", color: "var(--color-primary-light)" }
+                : undefined
+            }
+          >
+            {isBookmarked ? "🔖 Tersimpan" : "🔖 Simpan"}
           </button>
           <button
             type="button"
@@ -341,6 +464,31 @@ export function ArticleContent({
       {toastMessage && (
         <div className="toast toast-success">{toastMessage}</div>
       )}
-    </article>
+      </article>
+
+      {/* Floating Back to Top Button */}
+      {showBackTop && (
+        <button
+          type="button"
+          className="back-to-top-btn"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          title="Kembali ke atas"
+          aria-label="Kembali ke atas"
+        >
+          ↑
+        </button>
+      )}
+
+      {/* Quote Card Generator Modal */}
+      <QuoteCardModal
+        open={quoteModalOpen}
+        onClose={() => setQuoteModalOpen(false)}
+        initialQuote={selectedQuote}
+        articleTitle={article.title}
+        author={article.author}
+        editor={article.editor}
+        category={article.category}
+      />
+    </>
   );
 }

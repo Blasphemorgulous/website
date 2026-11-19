@@ -53,16 +53,21 @@ export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("Semua");
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
-  const [sortMode, setSortMode] = useState<"terbaru" | "populer">("terbaru");
+  const [sortMode, setSortMode] = useState<"terbaru" | "populer" | "tersimpan">("terbaru");
   const [activeAuthor, setActiveAuthor] = useState("");
+  const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
 
-  // Pencarian dari link kata kunci (/?q=kata) atau filter eksak penulis (/?penulis=nama)
+  // Pencarian dari link kata kunci (/?q=kata), filter eksak penulis (/?penulis=nama), & daftar bacaan tersimpan
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q");
     const penulis = params.get("penulis");
     if (q) setSearchQuery(q);
     if (penulis) setActiveAuthor(penulis);
+    try {
+      const raw = localStorage.getItem("maharakyat_bookmarks");
+      if (raw) setSavedSlugs(JSON.parse(raw));
+    } catch {}
   }, []);
 
   // Fetch articles & events
@@ -161,13 +166,15 @@ export default function HomePage() {
     const matchesAuthor =
       !activeAuthor ||
       article.author.trim().toLowerCase() === activeAuthor.trim().toLowerCase();
+    const matchesSaved =
+      sortMode !== "tersimpan" || savedSlugs.includes(article.slug);
     const matchesSearch =
       searchLower === "" ||
       article.title.toLowerCase().includes(searchLower) ||
       article.excerpt.toLowerCase().includes(searchLower) ||
       article.author.toLowerCase().includes(searchLower) ||
       (article.keywords || []).some((kw) => kw.toLowerCase().includes(searchLower));
-    return matchesCategory && matchesAuthor && matchesSearch;
+    return matchesCategory && matchesAuthor && matchesSaved && matchesSearch;
   })
     .sort((a, b) =>
       sortMode === "populer"
@@ -176,7 +183,7 @@ export default function HomePage() {
     );
 
   const featuredArticle =
-    !activeAuthor && !searchLower && activeCategory === "Semua"
+    !activeAuthor && !searchLower && activeCategory === "Semua" && sortMode !== "tersimpan"
       ? articles.find((a) => a.featured)
       : null;
 
@@ -335,6 +342,12 @@ export default function HomePage() {
             onClick={() => setSortMode("populer")}
           >
             Terpopuler
+          </button>
+          <button
+            className={`sort-pill ${sortMode === "tersimpan" ? "active" : ""}`}
+            onClick={() => setSortMode("tersimpan")}
+          >
+            🔖 Tersimpan{savedSlugs.length > 0 ? ` (${savedSlugs.length})` : ""}
           </button>
         </div>
 

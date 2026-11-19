@@ -20,3 +20,17 @@ export function cleanExcerpt(text: string): string {
   if (cleaned.length <= 160) return cleaned;
   return cleaned.substring(0, 160).trim() + "...";
 }
+
+/**
+ * Memecah string sumber/referensi menjadi daftar per item:
+ * mendukung pemisah baris baru (\n), titik koma (; ), atau koma antar URL.
+ */
+export function splitSources(raw?: string): string[] {
+  if (!raw || !raw.trim()) return [];
+  return raw
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .flatMap((line) => line.split(/;\s+|\s+,\s+(?=https?:\/\/)/))
+    .map((item) => item.trim())
+    .filter(Boolean);
+}

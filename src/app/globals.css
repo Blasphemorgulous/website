@@ -631,10 +631,25 @@ main {
   border-radius: var(--radius-md);
   font-size: 0.875rem;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.65;
 }
 
 .article-detail-source strong {
   color: var(--color-text);
+}
+
+.article-source-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.article-source-list li {
+  line-height: 1.6;
 }
 
 /* --- Auth / Login Page --- */
@@ -2940,6 +2955,48 @@ main {
   }
 }
 
+/* --- Reading Progress Bar & Back to Top --- */
+.reading-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: transparent;
+  z-index: 1200;
+  pointer-events: none;
+}
+
+.reading-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-primary-light));
+  box-shadow: 0 0 8px var(--color-primary-glow);
+  transition: width 0.08s linear;
+}
+
+.back-to-top-btn {
+  position: fixed;
+  right: 1.4rem;
+  bottom: 1.6rem;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+  z-index: 950;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  transition: transform var(--transition-fast), background var(--transition-fast);
+}
+
+.back-to-top-btn:hover {
+  transform: translateY(-3px);
+  background: var(--color-primary-light);
+}
+
 /* --- Mode Cetak / Simpan PDF Kajian --- */
 @media print {
   .header,
@@ -2950,7 +3007,9 @@ main {
   .footer,
   .font-size-control,
   .pwa-install-banner,
-  .article-toc {
+  .article-toc,
+  .reading-progress-track,
+  .back-to-top-btn {
     display: none !important;
   }
 
