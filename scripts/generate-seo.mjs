@@ -1,6 +1,6 @@
 // Menghasilkan public/robots.txt, public/sitemap.xml, dan public/feed.xml (RSS 2.0)
 // secara otomatis dari konten terbit di Firestore setiap kali `npm run build` dijalankan.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
 const PROJECT = "maharakyat-53d82";
@@ -61,11 +61,33 @@ function getIsoDate(fields, key) {
 const articleDocs = await fetchPublished("articles");
 const eventDocs = await fetchPublished("events");
 
+// Ekstrak coverImage Base64 ke file statis public/og/*.jpg agar WhatsApp/FB/Twitter
+// selalu mendapat URL gambar https://maharakyat.web.app/og/... yang valid.
+mkdirSync(resolve("public/og"), { recursive: true });
+
+function saveBase64OgImage(dataUrl, filename) {
+  const m = /^data:image\/[a-zA-Z0-9.+-]+;base64,(.+)$/.exec(dataUrl || "");
+  if (!m) return false;
+  try {
+    writeFileSync(resolve("public/og", filename), Buffer.from(m[1], "base64"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+let ogCount = 0;
+
 const articles = articleDocs
   .map((doc) => {
     const f = doc.fields || {};
+    const slug = getStr(f, "slug");
+    const coverImage = getStr(f, "coverImage");
+    if (slug && coverImage.startsWith("data:image/")) {
+      if (saveBase64OgImage(coverImage, `article-${slug}.jpg`)) ogCount++;
+    }
     return {
-      slug: getStr(f, "slug"),
+      slug,
       title: getStr(f, "title"),
       excerpt: getStr(f, "excerpt"),
       author: getStr(f, "author"),
@@ -79,6 +101,10 @@ const articles = articleDocs
 const events = eventDocs.map((doc) => {
   const id = doc.name.split("/").pop();
   const f = doc.fields || {};
+  const coverImage = getStr(f, "coverImage");
+  if (id && coverImage.startsWith("data:image/")) {
+    if (saveBase64OgImage(coverImage, `event-${id}.jpg`)) ogCount++;
+  }
   return {
     id,
     createdAt: getIsoDate(f, "createdAt"),
@@ -153,4 +179,4 @@ ${rssItems.join("\n")}
 `;
 writeFileSync(resolve("public/feed.xml"), feedXml, "utf8");
 
-console.log(`SEO generated: ${articles.length} articles, ${events.length} events.`);
+console.log(`SEO generated: ${articles.length} articles, ${events.length} events, ${ogCount} OG thumbnails extracted.`);

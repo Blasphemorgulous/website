@@ -12,6 +12,7 @@ interface ArticleData {
   excerpt: string;
   body: string;
   author: string;
+  editor?: string;
   category: string;
   coverImage: string;
   source: string;

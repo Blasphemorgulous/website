@@ -14,6 +14,7 @@ interface ArticleData {
   excerpt: string;
   body: string;
   author: string;
+  editor?: string;
   category: string;
   coverImage: string;
   source: string;
@@ -176,6 +177,12 @@ export function ArticleContent({
         <h1 className="article-detail-title">{article.title}</h1>
         <div className="article-detail-meta">
           <span>Penulis: {article.author}</span>
+          {article.editor && (
+            <>
+              <span className="divider" />
+              <span>Editor: {article.editor}</span>
+            </>
+          )}
           <span className="divider" />
           <span>{formatDate(article.publishedAt)}</span>
           <span className="divider" />

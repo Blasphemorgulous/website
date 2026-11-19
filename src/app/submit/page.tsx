@@ -21,6 +21,8 @@ interface MyArticleItem {
   id: string;
   title: string;
   slug: string;
+  author?: string;
+  editor?: string;
   category: string;
   body: string;
   source?: string;
@@ -72,6 +74,7 @@ export default function SubmitPage() {
 
   // Common & Article states
   const [author, setAuthor] = useState("");
+  const [editorName, setEditorName] = useState("");
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [body, setBody] = useState("");
@@ -151,6 +154,7 @@ export default function SubmitPage() {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed.title) setTitle(parsed.title);
+        if (parsed.editorName) setEditorName(parsed.editorName);
         if (parsed.category) setCategory(parsed.category);
         if (parsed.body) {
           setBody(parsed.body);
@@ -170,7 +174,7 @@ export default function SubmitPage() {
   // Simpan draft otomatis ke localStorage saat mengetik (kecuali sedang mode edit revisi)
   useEffect(() => {
     if (!draftLoaded || editingArticleId || submitType !== "article") return;
-    const isEmpty = !title.trim() && !category && !body.trim() && !source.trim() && keywords.length === 0;
+    const isEmpty = !title.trim() && !editorName.trim() && !category && !body.trim() && !source.trim() && keywords.length === 0;
     const timer = setTimeout(() => {
       try {
         if (isEmpty) {
@@ -183,7 +187,7 @@ export default function SubmitPage() {
           });
           localStorage.setItem(
             DRAFT_STORAGE_KEY,
-            JSON.stringify({ title, category, body, source, keywords, savedAt })
+            JSON.stringify({ title, editorName, category, body, source, keywords, savedAt })
           );
           setDraftSavedAt(savedAt);
         }
@@ -192,13 +196,14 @@ export default function SubmitPage() {
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [title, category, body, source, keywords, draftLoaded, editingArticleId, submitType]);
+  }, [title, editorName, category, body, source, keywords, draftLoaded, editingArticleId, submitType]);
 
   const clearDraft = () => {
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
     } catch { }
     setTitle("");
+    setEditorName("");
     setCategory("");
     setBody("");
     setEditorResetKey((k) => k + 1);
@@ -251,6 +256,8 @@ export default function SubmitPage() {
   const startEditMyArticle = (art: MyArticleItem) => {
     setEditingArticleId(art.id);
     setEditingRevisionNote(art.revisionNote || "");
+    if (art.author) setAuthor(art.author);
+    setEditorName(art.editor || "");
     setTitle(art.title);
     setCategory(art.category);
     setBody(art.body);
@@ -336,6 +343,7 @@ export default function SubmitPage() {
           excerpt: cleanExcerpt(body),
           body: body.trim(),
           author: author.trim(),
+          editor: editorName.trim(),
           category,
           coverImage: coverImageURL,
           source: source.trim(),
@@ -359,6 +367,7 @@ export default function SubmitPage() {
           excerpt: cleanExcerpt(body),
           body: body.trim(),
           author: author.trim(),
+          editor: editorName.trim(),
           authorUid: profile?.uid || "",
           category,
           coverImage: coverImageURL,
@@ -585,20 +594,45 @@ export default function SubmitPage() {
             )
           )}
 
-          {/* Penulis */}
-          <div className="form-group">
-            <label className="form-label" htmlFor="author">
-              Nama Penulis / Kontributor
-            </label>
-            <input
-              id="author"
-              type="text"
-              className="form-input"
-              placeholder="Nama kamu..."
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              required
-            />
+          {/* Penulis & Editor (2 Kolom) */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: "1rem",
+            }}
+          >
+            <div className="form-group">
+              <label className="form-label" htmlFor="author">
+                Nama Penulis / Kontributor
+              </label>
+              <input
+                id="author"
+                type="text"
+                className="form-input"
+                placeholder="Nama penulis..."
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="editor-name">
+                Nama Editor / Penyunting (Opsional)
+              </label>
+              <input
+                id="editor-name"
+                type="text"
+                className="form-input"
+                placeholder="Otomatis terisi Redaksi saat terbit..."
+                value={editorName}
+                onChange={(e) => setEditorName(e.target.value)}
+              />
+              <p className="form-hint" style={{ marginTop: "0.25rem", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                Kosongkan jika belum ada; otomatis diisi nama pengurus Redaksi yang menyetujui.
+              </p>
+            </div>
           </div>
 
           {/* Judul */}

@@ -9,6 +9,7 @@ export function getReadingTime(text: string): number {
 export function cleanExcerpt(text: string): string {
   if (!text) return "";
   const cleaned = text
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, "")
     .replace(/#+\s+/g, "")
     .replace(/>\s+/g, "")
     .replace(/[*_~`]/g, "")

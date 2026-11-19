@@ -39,8 +39,15 @@ export async function generateMetadata({
       const eventData = snapshot.data();
       const title = eventData.title ? `Jadwal Kegiatan: ${eventData.title}` : "Agenda & Jadwal Kegiatan Maharakyat";
       const description = `Tanggal: ${eventData.date || ""} | Jam: ${eventData.time || ""} | Lokasi: ${eventData.location || ""}. ${eventData.description || ""}`;
-      const hasCover = typeof eventData.coverImage === "string" && /^https?:\/\//i.test(eventData.coverImage);
-      const coverImage = hasCover ? (eventData.coverImage as string) : defaultBanner;
+      const rawCover = typeof eventData.coverImage === "string" ? eventData.coverImage : "";
+      const isHttpCover = /^https?:\/\//i.test(rawCover);
+      const isBase64Cover = rawCover.startsWith("data:image/");
+      const hasCover = isHttpCover || isBase64Cover;
+      const coverImage = isHttpCover
+        ? rawCover
+        : isBase64Cover
+        ? `${siteUrl}/og/event-${id}.jpg`
+        : defaultBanner;
       const url = `${siteUrl}/kegiatan/${id}`;
 
       return {

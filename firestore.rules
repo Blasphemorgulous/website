@@ -50,12 +50,13 @@ service cloud.firestore {
         && (resource.data.status == 'pending' || resource.data.status == 'needs_revision')
         && request.resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-             'title', 'excerpt', 'body', 'author', 'category',
+             'title', 'excerpt', 'body', 'author', 'editor', 'category',
              'coverImage', 'source', 'keywords', 'status'
            ])
         && isStr(request.resource.data.title, 1, 200)
         && isStr(request.resource.data.body, 1, 100000)
-        && isStr(request.resource.data.author, 1, 80);
+        && isStr(request.resource.data.author, 1, 80)
+        && (!('editor' in request.resource.data) || isStr(request.resource.data.editor, 0, 80));
     }
 
     // Articles collection
@@ -64,7 +65,7 @@ service cloud.firestore {
 
       // Siapa saja (anonim juga) boleh kirim artikel, selalu berstatus pending
       allow create: if request.resource.data.keys().hasOnly([
-                         'title', 'slug', 'excerpt', 'body', 'author', 'authorUid',
+                         'title', 'slug', 'excerpt', 'body', 'author', 'editor', 'authorUid',
                          'category', 'coverImage', 'source', 'keywords',
                          'status', 'submittedAt', 'publishedAt'
                        ])
@@ -73,6 +74,7 @@ service cloud.firestore {
                     && isStr(request.resource.data.title, 1, 200)
                     && isStr(request.resource.data.body, 1, 100000)
                     && isStr(request.resource.data.author, 1, 80)
+                    && (!('editor' in request.resource.data) || isStr(request.resource.data.editor, 0, 80))
                     && isStr(request.resource.data.slug, 1, 260)
                     && uidMatches(request.resource.data)
                     && !('upvotes' in request.resource.data)

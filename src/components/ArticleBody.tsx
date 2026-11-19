@@ -122,7 +122,7 @@ export function renderMarkdownBlocks(text: string): React.ReactNode {
     const trimmed = block.trim();
     if (!trimmed) return null;
 
-    const img = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+    const img = trimmed.match(/^!\[([^\]]*)\]\(((?:https?:\/\/|data:image\/)[^)\s]+)\)$/);
     if (img) {
       return (
         <figure key={idx} className="article-body-figure">

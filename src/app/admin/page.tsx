@@ -19,6 +19,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { RichEditor } from "@/components/RichEditor";
 import { ArticleBody } from "@/components/ArticleBody";
 import { cleanExcerpt } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/imageUpload";
 
 type ArticleStatus = "pending" | "published" | "needs_revision" | "rejected";
 
@@ -29,6 +30,8 @@ interface Article {
   excerpt: string;
   body: string;
   author: string;
+  editor?: string;
+  coverImage?: string;
   category: string;
   status: ArticleStatus;
   keywords?: string[];
@@ -141,6 +144,10 @@ export default function AdminPage() {
   // Edit Article State (revisi dilakukan langsung oleh redaksi)
   const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editAuthor, setEditAuthor] = useState("");
+  const [editEditor, setEditEditor] = useState("");
+  const [editCoverImage, setEditCoverImage] = useState("");
+  const [uploadingEditCover, setUploadingEditCover] = useState(false);
   const [editCategory, setEditCategory] = useState("Opini");
   const [editBody, setEditBody] = useState("");
   const [editSource, setEditSource] = useState("");
@@ -299,6 +306,10 @@ export default function AdminPage() {
       if (newStatus === "published") {
         updateData.publishedAt = Timestamp.now();
         updateData.revisionNote = "";
+        const targetArt = articles.find((a) => a.id === articleId);
+        if (!targetArt?.editor?.trim()) {
+          updateData.editor = profile?.name || "Redaksi Maharakyat";
+        }
       } else if (typeof revisionNote === "string") {
         updateData.revisionNote = revisionNote.trim();
       }
@@ -375,19 +386,40 @@ export default function AdminPage() {
   const startArticleEdit = (article: Article) => {
     setEditingArticleId(article.id);
     setEditTitle(article.title);
+    setEditAuthor(article.author || "");
+    setEditEditor(article.editor || profile?.name || "");
+    setEditCoverImage(article.coverImage || "");
     setEditCategory(article.category);
     setEditBody(article.body);
     setEditSource(article.source || "");
   };
 
+  const handleEditCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingEditCover(true);
+    try {
+      const url = await uploadImageFile(file, 1000, 0.78);
+      setEditCoverImage(url);
+    } catch {
+      showToast("Gagal memproses gambar cover.", "error");
+    } finally {
+      setUploadingEditCover(false);
+    }
+  };
+
   const saveArticleEdit = async (articleId: string) => {
-    if (!editTitle.trim() || !editBody.trim()) {
-      showToast("Judul dan isi artikel tidak boleh kosong.", "error");
+    if (!editTitle.trim() || !editAuthor.trim() || !editBody.trim()) {
+      showToast("Judul, nama penulis, dan isi artikel tidak boleh kosong.", "error");
       return;
     }
     try {
       const data = {
         title: editTitle.trim(),
+        author: editAuthor.trim(),
+        editor: editEditor.trim(),
+        coverImage: editCoverImage,
         category: editCategory,
         body: editBody.trim(),
         excerpt: cleanExcerpt(editBody),
@@ -760,7 +792,13 @@ export default function AdminPage() {
                   <div className="admin-article-content">
                     <h3 className="admin-article-title">{article.title}</h3>
                     <div className="admin-article-meta">
-                      <span>{article.author}</span>
+                      <span>Penulis: {article.author}</span>
+                      {article.editor && (
+                        <>
+                          <span>•</span>
+                          <span>Editor: {article.editor}</span>
+                        </>
+                      )}
                       <span>•</span>
                       <span>{article.category}</span>
                       <span>•</span>
@@ -788,6 +826,30 @@ export default function AdminPage() {
 
                     {editingArticleId === article.id ? (
                       <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+                        {/* 2 Kolom Penulis & Editor */}
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.8rem" }}>
+                          <div>
+                            <label className="form-label" style={{ fontSize: "0.8rem" }}>Nama Penulis</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={editAuthor}
+                              onChange={(e) => setEditAuthor(e.target.value)}
+                              placeholder="Nama penulis..."
+                            />
+                          </div>
+                          <div>
+                            <label className="form-label" style={{ fontSize: "0.8rem" }}>Nama Editor / Penyunting</label>
+                            <input
+                              type="text"
+                              className="form-input"
+                              value={editEditor}
+                              onChange={(e) => setEditEditor(e.target.value)}
+                              placeholder="Nama editor redaksi..."
+                            />
+                          </div>
+                        </div>
+
                         <input
                           type="text"
                           className="form-input"
@@ -804,6 +866,41 @@ export default function AdminPage() {
                             <option key={c} value={c}>{c}</option>
                           ))}
                         </select>
+
+                        {/* Gambar Cover di Edit Admin */}
+                        <div style={{ background: "var(--color-bg-elevated)", padding: "0.85rem", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
+                          <label className="form-label" style={{ fontSize: "0.82rem", marginBottom: "0.4rem", display: "block" }}>
+                            Gambar Cover Artikel
+                          </label>
+                          {editCoverImage && (
+                            <img
+                              src={editCoverImage}
+                              alt="Cover"
+                              style={{ maxHeight: "180px", borderRadius: "var(--radius-sm)", marginBottom: "0.6rem", display: "block", objectFit: "cover" }}
+                            />
+                          )}
+                          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                            <label className="btn btn-secondary btn-sm" style={{ cursor: "pointer" }}>
+                              {uploadingEditCover ? "Memproses..." : editCoverImage ? "Ganti Gambar Cover" : "+ Upload Gambar Cover"}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={handleEditCoverChange}
+                                style={{ display: "none" }}
+                              />
+                            </label>
+                            {editCoverImage && (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => setEditCoverImage("")}
+                              >
+                                Hapus Cover
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
                         <RichEditor
                           value={editBody}
                           onChange={setEditBody}
@@ -828,6 +925,19 @@ export default function AdminPage() {
                     ) : (
                       expandedId === article.id && (
                         <>
+                          {article.coverImage && (
+                            <img
+                              src={article.coverImage}
+                              alt={article.title}
+                              style={{
+                                marginTop: "0.8rem",
+                                maxHeight: "200px",
+                                borderRadius: "var(--radius-md)",
+                                objectFit: "cover",
+                                display: "block",
+                              }}
+                            />
+                          )}
                           <div
                             style={{
                               marginTop: "1rem",

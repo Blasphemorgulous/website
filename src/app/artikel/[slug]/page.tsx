@@ -45,9 +45,16 @@ export async function generateMetadata({
         article.excerpt ||
         "Artikel, opini, dan analisis dari kontributor Maharakyat.";
 
-      // Pakai thumbnail artikel (harus URL http/https, bukan Base64); fallback ke banner default
-      const hasCover = typeof article.coverImage === "string" && /^https?:\/\//i.test(article.coverImage);
-      const coverImage = hasCover ? (article.coverImage as string) : defaultBanner;
+      // Pakai thumbnail artikel: URL http(s) langsung, atau file /og/article-<slug>.jpg hasil ekstraksi Base64 saat build
+      const rawCover = typeof article.coverImage === "string" ? article.coverImage : "";
+      const isHttpCover = /^https?:\/\//i.test(rawCover);
+      const isBase64Cover = rawCover.startsWith("data:image/");
+      const hasCover = isHttpCover || isBase64Cover;
+      const coverImage = isHttpCover
+        ? rawCover
+        : isBase64Cover
+        ? `${siteUrl}/og/article-${slug}.jpg`
+        : defaultBanner;
       const url = `${siteUrl}/artikel/${slug}`;
 
       return {

@@ -43,7 +43,7 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
         },
       }),
       Markdown,
-      Image.configure({ inline: false, allowBase64: false }),
+      Image.configure({ inline: false, allowBase64: true }),
       Placeholder.configure({
         placeholder: placeholder || "Mulai menulis di sini...",
       }),
@@ -106,7 +106,7 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
     if (!file) return;
     setUploading(true);
     try {
-      const url = await uploadImageFile(file, 1000);
+      const url = await uploadImageFile(file, 800, 0.72);
       const alt = window.prompt("Keterangan gambar (opsional)", "") || "";
       editor.chain().focus().setImage({ src: url, alt: alt.trim() }).run();
     } catch {
