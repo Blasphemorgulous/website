@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { getReadingTime } from "@/lib/utils";
 import { CommentSection } from "@/components/CommentSection";
+import { ArticleBody } from "@/components/ArticleBody";
 import { doc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -19,63 +20,6 @@ interface ArticleData {
   publishedAt: { seconds: number };
   upvotes?: number;
   downvotes?: number;
-}
-
-function parseInlineMarkdown(text: string): React.ReactNode[] {
-  const parts: React.ReactNode[] = [];
-  let remaining = text;
-  let key = 0;
-
-  while (remaining.length > 0) {
-    // Bold **text** or __text__
-    const boldMatch = remaining.match(/^(\*\*|__)(.+?)\1/);
-    if (boldMatch) {
-      parts.push(<strong key={key++}>{boldMatch[2]}</strong>);
-      remaining = remaining.slice(boldMatch[0].length);
-      continue;
-    }
-
-    // Italic *text* or _text_
-    const italicMatch = remaining.match(/^(\*|_)(.+?)\1/);
-    if (italicMatch) {
-      parts.push(<em key={key++}>{italicMatch[2]}</em>);
-      remaining = remaining.slice(italicMatch[0].length);
-      continue;
-    }
-
-    // Link [text](url)
-    const linkMatch = remaining.match(/^\[([^\]]+)\]\(([^)]+)\)/);
-    if (linkMatch) {
-      parts.push(
-        <a
-          key={key++}
-          href={linkMatch[2]}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ color: "var(--color-primary-light)", textDecoration: "underline" }}
-        >
-          {linkMatch[1]}
-        </a>
-      );
-      remaining = remaining.slice(linkMatch[0].length);
-      continue;
-    }
-
-    // Next special character
-    const nextSpecial = remaining.search(/[\*_\[]/);
-    if (nextSpecial === -1) {
-      parts.push(remaining);
-      break;
-    } else if (nextSpecial === 0) {
-      parts.push(remaining[0]);
-      remaining = remaining.slice(1);
-    } else {
-      parts.push(remaining.slice(0, nextSpecial));
-      remaining = remaining.slice(nextSpecial);
-    }
-  }
-
-  return parts;
 }
 
 export function ArticleContent({
@@ -199,43 +143,6 @@ export function ArticleContent({
     }
   };
 
-  const renderBody = (text: string) => {
-    if (!text) return null;
-    const blocks = text.split(/\n\s*\n/);
-
-    return blocks.map((block, idx) => {
-      const trimmed = block.trim();
-      if (!trimmed) return null;
-
-      if (trimmed.startsWith("## ")) {
-        return <h2 key={idx}>{parseInlineMarkdown(trimmed.slice(3))}</h2>;
-      }
-      if (trimmed.startsWith("### ")) {
-        return <h3 key={idx}>{parseInlineMarkdown(trimmed.slice(4))}</h3>;
-      }
-      if (trimmed.startsWith("# ")) {
-        return <h2 key={idx}>{parseInlineMarkdown(trimmed.slice(2))}</h2>;
-      }
-      if (trimmed.startsWith("> ")) {
-        return <blockquote key={idx}>{parseInlineMarkdown(trimmed.slice(2))}</blockquote>;
-      }
-      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-        const items = trimmed.split(/\n/).map((line) => line.replace(/^[-*]\s+/, ""));
-        return (
-          <ul key={idx} className="article-body-list">
-            {items.map((item, i) => (
-              <li key={i}>{parseInlineMarkdown(item)}</li>
-            ))}
-          </ul>
-        );
-      }
-
-      return <p key={idx}>{parseInlineMarkdown(trimmed)}</p>;
-    });
-  };
-
-  const articleNetScore = upvotes - downvotes;
-
   return (
     <article className="article-detail animate-fade-in">
       <div className="article-detail-header">
@@ -263,7 +170,7 @@ export function ArticleContent({
         />
       )}
 
-      <div className="article-detail-body">{renderBody(article.body)}</div>
+      <ArticleBody text={article.body} />
 
       {article.source && (
         <div className="article-detail-source">
@@ -279,14 +186,14 @@ export function ArticleContent({
             onClick={() => handleVoteArticle("up")}
             title="Upvote Artikel Ini"
           >
-            ▲ Upvote
+            ▲ Upvote{upvotes > 0 ? ` (${upvotes})` : ""}
           </button>
           <button
             className={`vote-btn vote-down ${userArticleVote === "down" ? "active" : ""}`}
             onClick={() => handleVoteArticle("down")}
             title="Downvote Artikel Ini"
           >
-            ▼ Downvote
+            ▼ Downvote{downvotes > 0 ? ` (${downvotes})` : ""}
           </button>
 
           <span style={{ margin: "0 0.3rem", opacity: 0.3 }}>|</span>

@@ -8,6 +8,7 @@ import {
   onSnapshot,
   addDoc,
   updateDoc,
+  writeBatch,
   doc,
   increment,
   Timestamp,
@@ -20,6 +21,7 @@ interface CommentItem {
   articleSlug: string;
   parentId?: string | null;
   author: string;
+  authorUid?: string;
   body: string;
   upvotes?: number;
   downvotes?: number;
@@ -136,6 +138,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
         articleSlug,
         parentId: null,
         author: author.trim(),
+        authorUid: profile?.uid || "",
         body: body.trim(),
         upvotes: 0,
         downvotes: 0,
@@ -162,6 +165,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
         articleSlug,
         parentId,
         author: replyAuthor.trim(),
+        authorUid: profile?.uid || "",
         body: replyBody.trim(),
         upvotes: 0,
         downvotes: 0,
@@ -204,6 +208,33 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
       }
     } catch (err) {
       console.error("Comment vote error:", err);
+    }
+  };
+
+  const getDescendantIds = (id: string): string[] =>
+    comments
+      .filter((c) => c.parentId === id)
+      .flatMap((c) => [c.id, ...getDescendantIds(c.id)]);
+
+  // Hapus komentar: editor (beserta balasannya) atau pemilik komentar (jika belum ada balasan)
+  const handleDeleteComment = async (comment: CommentItem) => {
+    const descendants = getDescendantIds(comment.id);
+    const isEditor = profile?.role === "editor";
+    if (!isEditor && descendants.length > 0) {
+      window.alert("Komentar ini sudah dibalas orang lain, jadi tidak bisa dihapus sendiri. Hubungi redaksi.");
+      return;
+    }
+    const msg = descendants.length > 0
+      ? `Hapus komentar ini beserta ${descendants.length} balasannya?`
+      : "Hapus komentar ini?";
+    if (!window.confirm(msg)) return;
+    try {
+      const batch = writeBatch(db);
+      [comment.id, ...descendants].forEach((id) => batch.delete(doc(db, "comments", id)));
+      await batch.commit();
+    } catch (err) {
+      console.error("Delete comment error:", err);
+      window.alert("Gagal menghapus komentar.");
     }
   };
 
@@ -301,6 +332,15 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
               >
                 Balas
               </button>
+              {(profile?.role === "editor" ||
+                (!!comment.authorUid && comment.authorUid === profile?.uid)) && (
+                <button
+                  className="comment-action-btn"
+                  onClick={() => handleDeleteComment(comment)}
+                >
+                  Hapus
+                </button>
+              )}
             </div>
 
             {/* Inline Reply Form */}

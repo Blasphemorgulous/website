@@ -5,6 +5,7 @@ import { collection, addDoc, getDocs, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
 import { cleanExcerpt } from "@/lib/utils";
+import { RichEditor } from "@/components/RichEditor";
 
 const CATEGORIES = [
   "Opini",
@@ -37,7 +38,7 @@ function compressImageToBase64(file: File): Promise<string> {
       img.src = event.target?.result as string;
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 800;
+        const MAX_WIDTH = 1200;
         let width = img.width;
         let height = img.height;
         if (width > MAX_WIDTH) {
@@ -48,7 +49,7 @@ function compressImageToBase64(file: File): Promise<string> {
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         ctx?.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.75));
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
       };
       img.onerror = (err) => reject(err);
     };
@@ -76,13 +77,12 @@ async function uploadToCloudHost(base64Data: string): Promise<string> {
   } catch (err) {
     console.warn("Cloud image upload error:", err);
   }
-  return base64Data;
+  throw new Error("upload-failed");
 }
 
 export default function SubmitPage() {
   const { profile } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
 
   const [submitType, setSubmitType] = useState<"article" | "event">("article");
 
@@ -91,9 +91,12 @@ export default function SubmitPage() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [body, setBody] = useState("");
+  const [editorResetKey, setEditorResetKey] = useState(0);
   const [source, setSource] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState<string>("");
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [keywordInput, setKeywordInput] = useState("");
 
   // Event specific states
   const [eventDate, setEventDate] = useState("");
@@ -164,27 +167,6 @@ export default function SubmitPage() {
     setTimeout(() => setToast(null), 5000);
   };
 
-  const insertFormat = (prefix: string, suffix: string = "") => {
-    const textarea = bodyRef.current;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = body.substring(start, end) || "teks";
-    const replacement = `${prefix}${selectedText}${suffix}`;
-
-    const newBody = body.substring(0, start) + replacement + body.substring(end);
-    setBody(newBody);
-
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(
-        start + prefix.length,
-        start + prefix.length + selectedText.length
-      );
-    }, 0);
-  };
-
   // Submit Article
   const handleSubmitArticle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,6 +187,9 @@ export default function SubmitPage() {
           coverImageURL = await uploadToCloudHost(compressed);
         } catch (imgError) {
           console.warn("Error processing cover image:", imgError);
+          showToast("Upload gambar gagal. Coba lagi, atau hapus gambar lalu kirim tanpa cover.", "error");
+          setSubmitting(false);
+          return;
         }
       }
 
@@ -220,7 +205,7 @@ export default function SubmitPage() {
         category,
         coverImage: coverImageURL,
         source: source.trim(),
-        tags: [],
+        keywords: keywords.map((k) => k.toLowerCase().trim()).filter(Boolean),
         status: "pending",
         submittedAt: Timestamp.now(),
         publishedAt: null,
@@ -234,9 +219,12 @@ export default function SubmitPage() {
       setTitle("");
       setCategory("");
       setBody("");
+      setEditorResetKey((k) => k + 1);
       setSource("");
       setCoverFile(null);
       setCoverPreview("");
+      setKeywords([]);
+      setKeywordInput("");
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (error) {
       console.error("Error submitting article:", error);
@@ -275,6 +263,9 @@ export default function SubmitPage() {
           coverImageURL = await uploadToCloudHost(compressed);
         } catch (imgError) {
           console.warn("Error processing cover image:", imgError);
+          showToast("Upload gambar gagal. Coba lagi, atau hapus gambar lalu kirim tanpa cover.", "error");
+          setSubmitting(false);
+          return;
         }
       }
 
@@ -426,6 +417,20 @@ export default function SubmitPage() {
             <p className="form-hint" style={{ marginTop: "0.5rem", fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
               Saran ukuran: Gunakan gambar <strong>mendatar (16:9)</strong> dengan ukuran disarankan <strong>1200 x 675 piksel</strong> agar tampil pas dan tidak terpotong di beranda maupun preview WhatsApp.
             </p>
+            {coverPreview && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginTop: "0.5rem" }}
+                onClick={() => {
+                  setCoverFile(null);
+                  setCoverPreview("");
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+              >
+                Hapus gambar
+              </button>
+            )}
             <input
               id="cover-image-input"
               ref={fileInputRef}
@@ -438,28 +443,56 @@ export default function SubmitPage() {
 
           {/* Isi Artikel */}
           <div className="form-group">
-            <label className="form-label" htmlFor="body">
+            <label className="form-label">
               Isi Artikel
             </label>
-            <div className="markdown-toolbar">
-              <button type="button" onClick={() => insertFormat("**", "**")} title="Tebal"><b>B</b></button>
-              <button type="button" onClick={() => insertFormat("*", "*")} title="Miring"><i>I</i></button>
-              <button type="button" onClick={() => insertFormat("## ")} title="Judul Sub-Bab">H2</button>
-              <button type="button" onClick={() => insertFormat("### ")} title="Judul Sub-Bab 2">H3</button>
-              <button type="button" onClick={() => insertFormat("> ")} title="Kutipan">Quote</button>
-              <button type="button" onClick={() => insertFormat("- ")} title="Daftar List">List</button>
-              <button type="button" onClick={() => insertFormat("[Teks Link](https://", ")")} title="Sisipkan Link">Link</button>
-            </div>
-            <textarea
-              id="body"
-              ref={bodyRef}
-              className="form-textarea"
-              placeholder="Tuliskan gagasan, opini, atau analisismu di sini..."
-              rows={12}
+            <RichEditor
               value={body}
-              onChange={(e) => setBody(e.target.value)}
-              required
+              onChange={setBody}
+              resetKey={editorResetKey}
+              placeholder="Tuliskan gagasan, opini, atau analisismu di sini..."
             />
+          </div>
+          {/* Kata Kunci */}
+          <div className="form-group">
+            <label className="form-label">Kata Kunci (opsional)</label>
+            <p style={{ fontSize: "0.78rem", color: "var(--color-text-muted)", margin: "0 0 0.4rem" }}>
+              Kata kunci membantu pencarian. Tidak ditampilkan di artikel.
+            </p>
+            <div className="keyword-chips-container" onClick={() => document.getElementById("keyword-input")?.focus()}>
+              {keywords.map((kw, i) => (
+                <span key={i} className="keyword-chip">
+                  {kw}
+                  <button
+                    type="button"
+                    className="keyword-chip-remove"
+                    onClick={() => setKeywords(keywords.filter((_, idx) => idx !== i))}
+                  >
+                    &times;
+                  </button>
+                </span>
+              ))}
+              <input
+                id="keyword-input"
+                type="text"
+                className="keyword-input"
+                placeholder={keywords.length === 0 ? "Ketik lalu tekan Enter atau koma..." : ""}
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === ",") && keywordInput.trim()) {
+                    e.preventDefault();
+                    const kw = keywordInput.replace(/,/g, "").trim().toLowerCase();
+                    if (kw && !keywords.includes(kw)) {
+                      setKeywords([...keywords, kw]);
+                    }
+                    setKeywordInput("");
+                  } else if (e.key === "Backspace" && !keywordInput && keywords.length > 0) {
+                    setKeywords(keywords.slice(0, -1));
+                  }
+                }}
+              />
+            </div>
           </div>
 
           {/* Sumber */}
@@ -760,6 +793,20 @@ export default function SubmitPage() {
                 </>
               )}
             </label>
+            {coverPreview && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ marginTop: "0.5rem" }}
+                onClick={() => {
+                  setCoverFile(null);
+                  setCoverPreview("");
+                  if (fileInputRef.current) fileInputRef.current.value = "";
+                }}
+              >
+                Hapus gambar
+              </button>
+            )}
             <input
               id="cover-image-input"
               ref={fileInputRef}

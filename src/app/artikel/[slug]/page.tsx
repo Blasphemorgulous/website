@@ -45,8 +45,9 @@ export async function generateMetadata({
         article.excerpt ||
         "Artikel, opini, dan analisis dari kontributor Maharakyat.";
 
-      // Always use the base default banner for OpenGraph social share previews
-      const coverImage = defaultBanner;
+      // Pakai thumbnail artikel (harus URL http/https, bukan Base64); fallback ke banner default
+      const hasCover = typeof article.coverImage === "string" && /^https?:\/\//i.test(article.coverImage);
+      const coverImage = hasCover ? (article.coverImage as string) : defaultBanner;
       const url = `${siteUrl}/artikel/${slug}`;
 
       return {
@@ -61,10 +62,8 @@ export async function generateMetadata({
             {
               url: coverImage,
               secureUrl: coverImage,
-              width: 1200,
-              height: 630,
+              ...(hasCover ? {} : { width: 1200, height: 630, type: "image/png" }),
               alt: title,
-              type: "image/png",
             },
           ],
           type: "article",

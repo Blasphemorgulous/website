@@ -1,0 +1,25 @@
+{
+  "name": "Maharakyat",
+  "short_name": "Maharakyat",
+  "description": "Platform Publikasi Kolektif — Ditulis oleh rakyat, untuk rakyat.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#b22222",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/logo-white.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-white.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

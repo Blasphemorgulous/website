@@ -22,6 +22,7 @@ interface Article {
   author: string;
   category: string;
   coverImage: string;
+  keywords?: string[];
   publishedAt: { seconds: number };
 }
 
@@ -127,16 +128,27 @@ export default function HomePage() {
     });
   };
 
+  const searchLower = searchQuery.trim().toLowerCase();
+
   const filteredArticles = articles.filter((article) => {
     const matchesCategory =
       activeCategory === "Semua" || article.category === activeCategory;
     const matchesSearch =
-      searchQuery.trim() === "" ||
-      article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      article.author.toLowerCase().includes(searchQuery.toLowerCase());
+      searchLower === "" ||
+      article.title.toLowerCase().includes(searchLower) ||
+      article.excerpt.toLowerCase().includes(searchLower) ||
+      article.author.toLowerCase().includes(searchLower) ||
+      (article.keywords || []).some((kw) => kw.toLowerCase().includes(searchLower));
     return matchesCategory && matchesSearch;
   });
+
+  const filteredEvents = searchLower === ""
+    ? events
+    : events.filter((ev) =>
+        ev.title.toLowerCase().includes(searchLower) ||
+        ev.location.toLowerCase().includes(searchLower) ||
+        (ev.description || "").toLowerCase().includes(searchLower)
+      );
 
   return (
     <>
@@ -156,7 +168,7 @@ export default function HomePage() {
           </span>
         </div>
 
-        {events.length === 0 ? (
+        {filteredEvents.length === 0 ? (
           <div
             style={{
               background: "var(--color-bg-card)",
@@ -168,18 +180,20 @@ export default function HomePage() {
             }}
           >
             <p style={{ margin: 0, fontSize: "0.95rem" }}>
-              Belum ada jadwal kegiatan mendatang. Punya agenda komunitas?{" "}
-              <a
-                href="/submit"
-                style={{ color: "var(--color-primary-light)", fontWeight: 600, textDecoration: "underline" }}
-              >
-                Posting Jadwal Kegiatan Baru ↗
-              </a>
+              {searchLower
+                ? "Tidak ada kegiatan yang cocok dengan pencarian."
+                : (<>Belum ada jadwal kegiatan mendatang. Punya agenda komunitas?{" "}
+                    <a
+                      href="/submit"
+                      style={{ color: "var(--color-primary-light)", fontWeight: 600, textDecoration: "underline" }}
+                    >
+                      Posting Jadwal Kegiatan Baru ↗
+                    </a></>)}
             </p>
           </div>
         ) : (
           <div className="events-grid">
-            {events.map((eventItem) => (
+            {filteredEvents.map((eventItem) => (
               <EventCard
                 key={eventItem.id}
                 event={eventItem}
@@ -217,7 +231,7 @@ export default function HomePage() {
           <input
             type="text"
             className="search-input"
-            placeholder="Cari judul, kata kunci, atau penulis..."
+            placeholder="Cari artikel, kegiatan, kata kunci, atau penulis..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{ paddingLeft: "3rem" }}

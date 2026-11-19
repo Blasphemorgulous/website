@@ -72,6 +72,7 @@ Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh 
 2. Kelola Artikel:
    - Meninjau naskah masuk (Status: Pending / Menunggu Ditinjau).
    - Mengubah status artikel: Terbitkan (Published), Minta Revisi, Tolak, atau Hapus.
+   - Edit Artikel: Redaksi dapat langsung merevisi judul, kategori, isi (editor WYSIWYG), dan sumber lewat tombol Edit.
 3. Kelola Kegiatan:
    - Meninjau postingan kegiatan masuk dan menerbitkannya.
    - Pengisian Notulensi / Catatan Kegiatan: Admin dapat mengisi teks notulensi hasil rapat/kegiatan yang akan tampil di modal rincian kegiatan.
@@ -149,3 +150,20 @@ Untuk memberikan akses Panel Redaksi (/admin) kepada pengurus/editor baru:
   git add .
   git commit -m "pesan perubahan"
   git push origin main
+
+
+---
+
+## 6. Thumbnail Saat Link Dibagikan (Open Graph)
+
+- Situs berupa static export, jadi meta tag OG dibuat saat build. Thumbnail memakai `coverImage` artikel/kegiatan (URL http/https); jika tidak ada, dipakai `/og-banner.png`.
+- GitHub Actions (`.github/workflows/deploy.yml`) mengecek konten terbit tiap 15 menit lewat `scripts/content-fingerprint.mjs` dan hanya build+deploy bila ada perubahan. Jadi artikel yang baru diterbitkan baru punya thumbnail sendiri setelah deploy otomatis berikutnya (maksimal sekitar 15-20 menit).
+- Perlu secret repo `FIREBASE_SERVICE_ACCOUNT` (JSON service account dengan peran Firebase Hosting Admin).
+- Cache WhatsApp/Facebook bisa menahan preview lama; paksa refresh lewat Facebook Sharing Debugger.
+
+## 7. Aturan Keamanan Firestore
+
+- Pengunjung anonim boleh mengirim artikel/kegiatan (selalu `pending`), berkomentar, dan vote.
+- Update publik pada artikel/komentar hanya boleh mengubah `upvotes`/`downvotes` sebesar +-1. Field lain (status, isi, dll.) hanya bisa diubah editor.
+- Bentuk dan panjang data saat create divalidasi. `authorUid` harus kosong (anonim) atau sama dengan akun yang login.
+- Deploy rules: `npx firebase-tools deploy --only firestore:rules`

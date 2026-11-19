@@ -3,42 +3,103 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ---------- Helpers ----------
+    function isEditor() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
+    }
+
+    // uid pengirim harus kosong (anonim) atau sama dengan akun yang login
+    function uidMatches(data) {
+      return request.auth == null
+        ? (!('authorUid' in data) || data.authorUid == "")
+        : (!('authorUid' in data) || data.authorUid == "" || data.authorUid == request.auth.uid);
+    }
+
+    function isStr(v, minLen, maxLen) {
+      return v is string && v.size() >= minLen && v.size() <= maxLen;
+    }
+
+    // Perubahan angka vote: maksimal +-1 dan tidak boleh negatif
+    function voteStep(field) {
+      let before = resource.data.get(field, 0);
+      let after = request.resource.data.get(field, 0);
+      return after is int && after >= 0 && after >= before - 1 && after <= before + 1;
+    }
+
+    // Update publik yang diizinkan: HANYA upvotes / downvotes
+    function isVoteOnlyUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['upvotes', 'downvotes'])
+        && voteStep('upvotes')
+        && voteStep('downvotes');
+    }
+
     // Articles collection
     match /articles/{articleId} {
-      // Anyone can read articles
       allow read: if true;
 
-      // Anyone can submit articles with status "pending"
-      allow create: if request.resource.data.status == "pending";
+      // Siapa saja (anonim juga) boleh kirim artikel, selalu berstatus pending
+      allow create: if request.resource.data.keys().hasOnly([
+                         'title', 'slug', 'excerpt', 'body', 'author', 'authorUid',
+                         'category', 'coverImage', 'source', 'keywords',
+                         'status', 'submittedAt', 'publishedAt'
+                       ])
+                    && request.resource.data.status == "pending"
+                    && request.resource.data.publishedAt == null
+                    && isStr(request.resource.data.title, 1, 200)
+                    && isStr(request.resource.data.body, 1, 100000)
+                    && isStr(request.resource.data.author, 1, 80)
+                    && isStr(request.resource.data.slug, 1, 260)
+                    && uidMatches(request.resource.data)
+                    && !('upvotes' in request.resource.data)
+                    && !('downvotes' in request.resource.data);
 
-      // Anyone can upvote / downvote articles (update fields)
-      allow update: if true;
+      // Editor bebas edit/ubah status; publik hanya boleh vote
+      allow update: if isEditor() || isVoteOnlyUpdate();
 
-      // Editors or authors can delete articles
-      allow delete: if request.auth != null
-                    && (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor"
-                        || resource.data.authorUid == request.auth.uid);
+      allow delete: if isEditor()
+                    || (request.auth != null && resource.data.get('authorUid', '') == request.auth.uid);
     }
 
     // Events collection (Jadwal Kegiatan)
     match /events/{eventId} {
-      // Anyone can read events
       allow read: if true;
 
-      // Anyone can submit events with status "pending"
-      allow create: if request.resource.data.status == "pending";
+      allow create: if request.resource.data.keys().hasOnly([
+                         'title', 'date', 'time', 'location', 'gmapsUrl', 'partnerName',
+                         'partnerNames', 'description', 'templateFormat', 'coverImage',
+                         'author', 'authorUid', 'status', 'createdAt'
+                       ])
+                    && request.resource.data.status == "pending"
+                    && isStr(request.resource.data.title, 1, 200)
+                    && isStr(request.resource.data.description, 1, 10000)
+                    && isStr(request.resource.data.author, 1, 80)
+                    && uidMatches(request.resource.data);
 
-      // Editors can update or delete events
-      allow update, delete: if request.auth != null
-                            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
+      allow update, delete: if isEditor();
     }
 
     // Comments collection
     match /comments/{commentId} {
-      // Anyone can read, post, and vote on comments
-      allow read, create, update: if true;
-      allow delete: if request.auth != null
-                    && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "editor";
+      allow read: if true;
+
+      // Komentar anonim boleh, tapi bentuk datanya dikunci
+      allow create: if request.resource.data.keys().hasOnly([
+                         'articleSlug', 'parentId', 'author', 'authorUid',
+                         'body', 'upvotes', 'downvotes', 'createdAt'
+                       ])
+                    && isStr(request.resource.data.articleSlug, 1, 260)
+                    && isStr(request.resource.data.author, 1, 60)
+                    && isStr(request.resource.data.body, 1, 3000)
+                    && request.resource.data.upvotes == 0
+                    && request.resource.data.downvotes == 0
+                    && uidMatches(request.resource.data);
+
+      allow update: if isVoteOnlyUpdate();
+
+      // Editor, atau pemilik komentar (kalau komentar dibuat saat login)
+      allow delete: if isEditor()
+                    || (request.auth != null && resource.data.get('authorUid', '') == request.auth.uid);
     }
 
     // Collaborations collection

@@ -39,7 +39,8 @@ export async function generateMetadata({
       const eventData = snapshot.data();
       const title = eventData.title ? `Jadwal Kegiatan: ${eventData.title}` : "Agenda & Jadwal Kegiatan Maharakyat";
       const description = `Tanggal: ${eventData.date || ""} | Jam: ${eventData.time || ""} | Lokasi: ${eventData.location || ""}. ${eventData.description || ""}`;
-      const coverImage = defaultBanner;
+      const hasCover = typeof eventData.coverImage === "string" && /^https?:\/\//i.test(eventData.coverImage);
+      const coverImage = hasCover ? (eventData.coverImage as string) : defaultBanner;
       const url = `${siteUrl}/kegiatan/${id}`;
 
       return {
@@ -53,8 +54,7 @@ export async function generateMetadata({
           images: [
             {
               url: coverImage,
-              width: 1200,
-              height: 630,
+              ...(hasCover ? {} : { width: 1200, height: 630 }),
               alt: title,
             },
           ],

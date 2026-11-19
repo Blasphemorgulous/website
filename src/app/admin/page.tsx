@@ -16,6 +16,9 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
+import { RichEditor } from "@/components/RichEditor";
+import { ArticleBody } from "@/components/ArticleBody";
+import { cleanExcerpt } from "@/lib/utils";
 
 type ArticleStatus = "pending" | "published" | "needs_revision" | "rejected";
 
@@ -28,8 +31,15 @@ interface Article {
   author: string;
   category: string;
   status: ArticleStatus;
+  keywords?: string[];
+  source?: string;
   submittedAt: { seconds: number };
 }
+
+const ARTICLE_CATEGORIES = [
+  "Opini", "Analisis", "Berita", "Edukasi", "Budaya",
+  "Politik", "Sosial", "Ekonomi", "Teknologi", "Lainnya",
+];
 
 interface Collaborator {
   id: string;
@@ -105,6 +115,13 @@ export default function AdminPage() {
   const [fetching, setFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<ArticleStatus>("pending");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  // Edit Article State (revisi dilakukan langsung oleh redaksi)
+  const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState("Opini");
+  const [editBody, setEditBody] = useState("");
+  const [editSource, setEditSource] = useState("");
 
   // Edit Event Notulensi State
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
@@ -217,6 +234,37 @@ export default function AdminPage() {
     } catch (error) {
       console.error("Error updating status:", error);
       showToast("Gagal mengubah status artikel.", "error");
+    }
+  };
+
+  const startArticleEdit = (article: Article) => {
+    setEditingArticleId(article.id);
+    setEditTitle(article.title);
+    setEditCategory(article.category);
+    setEditBody(article.body);
+    setEditSource(article.source || "");
+  };
+
+  const saveArticleEdit = async (articleId: string) => {
+    if (!editTitle.trim() || !editBody.trim()) {
+      showToast("Judul dan isi artikel tidak boleh kosong.", "error");
+      return;
+    }
+    try {
+      const data = {
+        title: editTitle.trim(),
+        category: editCategory,
+        body: editBody.trim(),
+        excerpt: cleanExcerpt(editBody),
+        source: editSource.trim(),
+      };
+      await updateDoc(doc(db, "articles", articleId), data);
+      setArticles((prev) => prev.map((a) => (a.id === articleId ? { ...a, ...data } : a)));
+      setEditingArticleId(null);
+      showToast("Perubahan artikel berhasil disimpan.", "success");
+    } catch (error) {
+      console.error("Error saving article:", error);
+      showToast("Gagal menyimpan perubahan artikel.", "error");
     }
   };
 
@@ -437,26 +485,72 @@ export default function AdminPage() {
                       </span>
                     </div>
 
-                    {expandedId === article.id && (
-                      <div
-                        style={{
-                          marginTop: "1rem",
-                          padding: "1rem",
-                          background: "var(--color-bg-elevated)",
-                          borderRadius: "var(--radius-md)",
-                          fontSize: "0.9rem",
-                          lineHeight: "1.7",
-                          color: "var(--color-text-secondary)",
-                          maxHeight: "300px",
-                          overflowY: "auto",
-                          whiteSpace: "pre-wrap",
-                        }}
-                      >
-                        {article.body}
+                    {editingArticleId === article.id ? (
+                      <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          placeholder="Judul artikel"
+                        />
+                        <select
+                          className="form-select"
+                          value={editCategory}
+                          onChange={(e) => setEditCategory(e.target.value)}
+                        >
+                          {ARTICLE_CATEGORIES.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                        <RichEditor
+                          value={editBody}
+                          onChange={setEditBody}
+                          resetKey={article.id}
+                        />
+                        <input
+                          type="text"
+                          className="form-input"
+                          value={editSource}
+                          onChange={(e) => setEditSource(e.target.value)}
+                          placeholder="Sumber (opsional)"
+                        />
+                        <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                          <button className="btn btn-secondary btn-sm" onClick={() => setEditingArticleId(null)}>
+                            Batal
+                          </button>
+                          <button className="btn btn-primary btn-sm" onClick={() => saveArticleEdit(article.id)}>
+                            Simpan Perubahan
+                          </button>
+                        </div>
                       </div>
+                    ) : (
+                      expandedId === article.id && (
+                        <>
+                          <div
+                            style={{
+                              marginTop: "1rem",
+                              padding: "1rem 1.2rem",
+                              background: "var(--color-bg-elevated)",
+                              borderRadius: "var(--radius-md)",
+                              maxHeight: "420px",
+                              overflowY: "auto",
+                            }}
+                          >
+                            <ArticleBody text={article.body} />
+                          </div>
+                          {article.keywords && article.keywords.length > 0 && (
+                            <div style={{ marginTop: "0.6rem", display: "flex", flexWrap: "wrap", gap: "0.3rem", alignItems: "center" }}>
+                              <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", marginRight: "0.3rem" }}>Kata Kunci:</span>
+                              {article.keywords.map((kw, i) => (
+                                <span key={i} className="keyword-chip">{kw}</span>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      )
                     )}
                   </div>
-
                   <div className="admin-article-actions">
                     <button
                       className="btn btn-secondary btn-sm"
@@ -467,6 +561,12 @@ export default function AdminPage() {
                       }
                     >
                       {expandedId === article.id ? "Tutup" : "Preview"}
+                    </button>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => startArticleEdit(article)}
+                    >
+                      Edit
                     </button>
                     {activeTab === "pending" && (
                       <>

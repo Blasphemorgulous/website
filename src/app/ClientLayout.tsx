@@ -154,7 +154,63 @@ function Footer() {
   );
 }
 
+function InstallBanner() {
+  const [deferredPrompt, setDeferredPrompt] = useState<Event | null>(null);
+  const [showBanner, setShowBanner] = useState(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+      // Only show if user hasn't dismissed before
+      const dismissed = localStorage.getItem("pwa-install-dismissed");
+      if (!dismissed) setShowBanner(true);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!deferredPrompt) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (deferredPrompt as any).prompt();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await (deferredPrompt as any).userChoice;
+    if (result.outcome === "accepted") {
+      setShowBanner(false);
+    }
+    setDeferredPrompt(null);
+  };
+
+  const handleDismiss = () => {
+    setShowBanner(false);
+    localStorage.setItem("pwa-install-dismissed", "1");
+  };
+
+  if (!showBanner) return null;
+
+  return (
+    <div className="pwa-install-banner">
+      <div className="pwa-install-content">
+        <span>Install Maharakyat ke home screen untuk akses cepat</span>
+        <div className="pwa-install-actions">
+          <button className="btn btn-primary btn-sm" onClick={handleInstall}>Install</button>
+          <button className="pwa-dismiss-btn" onClick={handleDismiss} aria-label="Tutup">&times;</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ClientLayout({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((err) => {
+        console.warn("SW registration failed:", err);
+      });
+    }
+  }, []);
+
   return (
     <AuthProvider>
       {/* Watermark background logo */}
@@ -168,6 +224,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
       <Header />
       <main>{children}</main>
       <Footer />
+      <InstallBanner />
     </AuthProvider>
   );
 }

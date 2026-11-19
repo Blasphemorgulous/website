@@ -33,7 +33,7 @@ Slogan: "Semurni-murni iman, setinggi-tinggi ilmu, sepandai-pandai siasat."
    - Peta Lokasi: Tombol pengarah langsung ke lokasi Google Maps.
    - Kalender Perangkat: Fitur "Simpan ke Kalender" untuk menambahkan jadwal ke Google Calendar atau Apple iCal (.ics).
 3. Ruang Diskusi & Komentar Bertingkat (Reddit Style Tree):
-   - Pengunjung dapat menyampaikan pandangan dan membalas komentar pengunjung lain secara terstruktur.
+   - Pengunjung dapat menyampaikan pandangan dan membalas komentar pengunjung lain secara terstruktur, tanpa harus login.
 4. Pengiriman Tulisan & Kegiatan Mandiri (/submit):
    - Siapa saja dapat mengirimkan naskah tulisan atau informasi kegiatan publik untuk ditinjau oleh tim Redaksi Maharakyat.
 
@@ -50,4 +50,4 @@ Slogan: "Semurni-murni iman, setinggi-tinggi ilmu, sepandai-pandai siasat."
 ---
 
 Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh Rakyat, untuk Rakyat).
-Website Resmi: https://maharakyat.web.app
+Website Resmi: https://maharakyat.web.app 

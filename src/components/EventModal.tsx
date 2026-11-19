@@ -20,6 +20,7 @@ export interface EventItem {
   partnerNames?: string[];
   partnerLogo?: string;
   notulensi?: string;
+  templateFormat?: "standard" | "location_first";
   author: string;
   createdAt?: { seconds: number };
 }
@@ -153,33 +154,46 @@ export function EventModal({ event, onClose }: EventModalProps) {
 
             <h2 className="event-modal-title">{event.title}</h2>
 
-            {/* Event Time & Location Bar */}
+            {/* Info Kegiatan: urutan mengikuti template yang dipilih pengirim */}
             <div className="event-modal-info-box">
-              <div className="event-info-item">
-                <div>
-                  <strong>Waktu:</strong>
-                  <p>{event.time}</p>
+              {(event.templateFormat === "location_first"
+                ? (["location", "date", "time"] as const)
+                : (["date", "time", "location"] as const)
+              ).map((row) => (
+                <div className="event-info-item" key={row}>
+                  <div>
+                    {row === "date" && (
+                      <>
+                        <strong>Tanggal:</strong>
+                        <p>{formattedDateString}</p>
+                      </>
+                    )}
+                    {row === "time" && (
+                      <>
+                        <strong>Waktu:</strong>
+                        <p>{event.time}</p>
+                      </>
+                    )}
+                    {row === "location" && (
+                      <>
+                        <strong>Lokasi Tempat:</strong>
+                        <p>{event.location}</p>
+                        {event.gmapsUrl && (
+                          <a
+                            href={event.gmapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="gmaps-link-btn"
+                          >
+                            Buka di Google Maps ?
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-
-              <div className="event-info-item">
-                <div>
-                  <strong>Lokasi Tempat:</strong>
-                  <p>{event.location}</p>
-                  {event.gmapsUrl && (
-                    <a
-                      href={event.gmapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="gmaps-link-btn"
-                    >
-                      Buka di Google Maps ↗
-                    </a>
-                  )}
-                </div>
-              </div>
+              ))}
             </div>
-
             {/* Event Description */}
             <div className="event-modal-description">
               <h3>Keterangan Kegiatan</h3>
