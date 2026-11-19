@@ -37,6 +37,7 @@ interface Article {
   keywords?: string[];
   source?: string;
   revisionNote?: string;
+  featured?: boolean;
   upvotes?: number;
   downvotes?: number;
   submittedAt: { seconds: number };
@@ -74,6 +75,7 @@ interface EventAdminItem {
   notulensi?: string;
   coverImage?: string;
   archived?: boolean;
+  attendees?: number;
   author: string;
   status: "pending" | "published" | "rejected";
   createdAt?: { seconds: number };
@@ -335,6 +337,23 @@ export default function AdminPage() {
     );
     if (note === null) return;
     await updateStatus(article.id, "needs_revision", note);
+  };
+
+  const toggleFeaturedArticle = async (article: Article) => {
+    const next = !article.featured;
+    try {
+      await updateDoc(doc(db, "articles", article.id), { featured: next });
+      setArticles((prev) =>
+        prev.map((a) => (a.id === article.id ? { ...a, featured: next } : a))
+      );
+      showToast(
+        next ? "Artikel dijadikan Sorotan Redaksi di Beranda!" : "Status Sorotan dilepas.",
+        "success"
+      );
+    } catch (err) {
+      console.error("Toggle featured error:", err);
+      showToast("Gagal mengubah status Sorotan.", "error");
+    }
   };
 
   const handleToggleArchiveEvent = async (ev: EventAdminItem) => {
@@ -806,6 +825,11 @@ export default function AdminPage() {
                       <span className={`status-badge ${STATUS_CLASSES[article.status]}`}>
                         {STATUS_LABELS[article.status]}
                       </span>
+                      {article.featured && (
+                        <span className="badge-new" style={{ marginLeft: "0.3rem" }}>
+                          📌 Sorotan
+                        </span>
+                      )}
                     </div>
 
                     {article.revisionNote && (
@@ -979,6 +1003,14 @@ export default function AdminPage() {
                     >
                       Edit
                     </button>
+                    {activeTab === "published" && (
+                      <button
+                        className={`btn btn-sm ${article.featured ? "btn-primary" : "btn-secondary"}`}
+                        onClick={() => toggleFeaturedArticle(article)}
+                      >
+                        {article.featured ? "Lepas Sorotan" : "📌 Sorotan"}
+                      </button>
+                    )}
                     {activeTab === "pending" && (
                       <>
                         <button
@@ -1084,6 +1116,7 @@ export default function AdminPage() {
                       <p style={{ fontSize: "0.85rem", color: "var(--color-text-secondary)" }}>
                         Tanggal: {ev.date} | Waktu: {ev.time} | Lokasi: {ev.location}
                         {ev.partnerName && ` | Mitra: ${ev.partnerName}`}
+                        {(ev.attendees || 0) > 0 && ` | 👥 ${ev.attendees} hadir`}
                         {` | Pengirim: ${ev.author}`}
                       </p>
                     </div>

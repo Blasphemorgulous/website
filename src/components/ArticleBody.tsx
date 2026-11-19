@@ -93,11 +93,22 @@ export interface TocItem {
   level: 2 | 3;
 }
 
+export function normalizeMarkdownBlocks(text: string): string[] {
+  if (!text) return [];
+  return text
+    .replace(/\r\n/g, "\n")
+    // Pastikan baris heading (#, ##, ###) selalu terpisah jadi blok sendiri
+    // meskipun penulis hanya menekan 1x Enter sebelum/sesudah sub-judul
+    .replace(/^(#{1,3}\s+[^\n]+)$/gm, "\n\n$1\n\n")
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+}
+
 export function extractHeadings(text: string): TocItem[] {
   const items: TocItem[] = [];
   const seen = new Map<string, number>();
-  for (const block of (text || "").replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
-    const t = block.trim();
+  for (const t of normalizeMarkdownBlocks(text)) {
     const m = t.match(/^(#{1,3})\s+(.+)$/);
     if (!m || t.includes("\n")) continue;
     const level = m[1].length === 3 ? 3 : 2;
@@ -113,13 +124,12 @@ export function extractHeadings(text: string): TocItem[] {
 
 export function renderMarkdownBlocks(text: string): React.ReactNode {
   if (!text) return null;
-  const blocks = text.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+  const blocks = normalizeMarkdownBlocks(text);
 
   const headings = extractHeadings(text);
   let hIdx = 0;
 
-  return blocks.map((block, idx) => {
-    const trimmed = block.trim();
+  return blocks.map((trimmed, idx) => {
     if (!trimmed) return null;
 
     const img = trimmed.match(/^!\[([^\]]*)\]\(((?:https?:\/\/|data:image\/)[^)\s]+)\)$/);

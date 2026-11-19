@@ -59,6 +59,11 @@ export function EventCard({ event, onClick }: EventCardProps) {
               📝 Ada Notulensi
             </span>
           )}
+          {(event.attendees || 0) > 0 && (
+            <span className="event-time-chip" title="Jumlah konfirmasi hadir">
+              👥 {event.attendees} hadir
+            </span>
+          )}
         </div>
 
         <h3 className="event-card-title">{event.title}</h3>

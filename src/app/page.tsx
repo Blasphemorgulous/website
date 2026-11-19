@@ -20,6 +20,8 @@ interface Article {
   excerpt: string;
   body?: string;
   author: string;
+  editor?: string;
+  featured?: boolean;
   category: string;
   coverImage: string;
   keywords?: string[];
@@ -52,11 +54,15 @@ export default function HomePage() {
   const [activeCategory, setActiveCategory] = useState("Semua");
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [sortMode, setSortMode] = useState<"terbaru" | "populer">("terbaru");
+  const [activeAuthor, setActiveAuthor] = useState("");
 
-  // Pencarian dari link kata kunci artikel: /?q=kata
+  // Pencarian dari link kata kunci (/?q=kata) atau filter eksak penulis (/?penulis=nama)
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("q");
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    const penulis = params.get("penulis");
     if (q) setSearchQuery(q);
+    if (penulis) setActiveAuthor(penulis);
   }, []);
 
   // Fetch articles & events
@@ -152,19 +158,27 @@ export default function HomePage() {
     .filter((article) => {
     const matchesCategory =
       activeCategory === "Semua" || article.category === activeCategory;
+    const matchesAuthor =
+      !activeAuthor ||
+      article.author.trim().toLowerCase() === activeAuthor.trim().toLowerCase();
     const matchesSearch =
       searchLower === "" ||
       article.title.toLowerCase().includes(searchLower) ||
       article.excerpt.toLowerCase().includes(searchLower) ||
       article.author.toLowerCase().includes(searchLower) ||
       (article.keywords || []).some((kw) => kw.toLowerCase().includes(searchLower));
-    return matchesCategory && matchesSearch;
+    return matchesCategory && matchesAuthor && matchesSearch;
   })
     .sort((a, b) =>
       sortMode === "populer"
         ? score(b) - score(a) || (b.publishedAt?.seconds || 0) - (a.publishedAt?.seconds || 0)
         : (b.publishedAt?.seconds || 0) - (a.publishedAt?.seconds || 0)
     );
+
+  const featuredArticle =
+    !activeAuthor && !searchLower && activeCategory === "Semua"
+      ? articles.find((a) => a.featured)
+      : null;
 
   const activeEventsSource = eventTab === "upcoming" ? events : pastEvents;
 
@@ -323,7 +337,72 @@ export default function HomePage() {
             Terpopuler
           </button>
         </div>
+
+        {activeAuthor && (
+          <div
+            style={{
+              marginTop: "1rem",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              background: "var(--color-bg-card)",
+              border: "1px solid var(--color-primary)",
+              borderRadius: "var(--radius-md)",
+              padding: "0.55rem 1rem",
+              fontSize: "0.88rem",
+            }}
+          >
+            <span>
+              ✍️ Menampilkan tulisan oleh: <strong>{activeAuthor}</strong> ({filteredArticles.length} artikel)
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setActiveAuthor("");
+                if (typeof window !== "undefined") {
+                  window.history.replaceState({}, "", "/");
+                }
+              }}
+            >
+              Tampilkan Semua ✕
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Sorotan Redaksi (Featured Article) */}
+      {!loading && featuredArticle && (
+        <section className="featured-section">
+          <a href={`/artikel/${featuredArticle.slug}`} className="featured-card">
+            {featuredArticle.coverImage && (
+              <img
+                src={featuredArticle.coverImage}
+                alt={featuredArticle.title}
+                className="featured-card-cover"
+              />
+            )}
+            <div className="featured-card-body">
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.6rem" }}>
+                <span className="badge-new" style={{ marginLeft: 0, padding: "0.15rem 0.6rem", fontSize: "0.72rem" }}>
+                  📌 Sorotan Redaksi
+                </span>
+                <span className="article-card-category">{featuredArticle.category}</span>
+              </div>
+              <h2 style={{ fontSize: "1.45rem", margin: "0 0 0.6rem", color: "var(--color-text)", lineHeight: 1.3 }}>
+                {featuredArticle.title}
+              </h2>
+              <p className="article-card-excerpt" style={{ marginBottom: "0.9rem" }}>
+                {cleanExcerpt(featuredArticle.excerpt)}
+              </p>
+              <div className="article-card-meta">
+                <span className="article-card-author">{featuredArticle.author}</span>
+                <span>{formatDate(featuredArticle.publishedAt)}</span>
+              </div>
+            </div>
+          </a>
+        </section>
+      )}
 
       {loading ? (
         <div className="loading-page">

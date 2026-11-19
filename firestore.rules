@@ -34,6 +34,12 @@ service cloud.firestore {
         && voteStep('downvotes');
     }
 
+    // RSVP kehadiran kegiatan publik: HANYA mengubah attendees sebesar +-1
+    function isRsvpOnlyUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees'])
+        && voteStep('attendees');
+    }
+
     // Laporan komentar publik: HANYA menambah reports sebesar +1
     function isReportOnlyUpdate() {
       let before = resource.data.get('reports', 0);
@@ -102,7 +108,8 @@ service cloud.firestore {
                     && isStr(request.resource.data.author, 1, 80)
                     && uidMatches(request.resource.data);
 
-      allow update, delete: if isEditor();
+      allow update: if isEditor() || isRsvpOnlyUpdate();
+      allow delete: if isEditor();
     }
 
     // Comments collection

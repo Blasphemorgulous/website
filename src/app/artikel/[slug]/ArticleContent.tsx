@@ -176,11 +176,20 @@ export function ArticleContent({
         </a>
         <h1 className="article-detail-title">{article.title}</h1>
         <div className="article-detail-meta">
-          <span>Penulis: {article.author}</span>
+          <span>
+            Penulis:{" "}
+            <a
+              href={`/?penulis=${encodeURIComponent(article.author)}`}
+              style={{ color: "var(--color-text)", fontWeight: 600, textDecoration: "underline" }}
+              title={`Lihat semua tulisan oleh ${article.author}`}
+            >
+              {article.author}
+            </a>
+          </span>
           {article.editor && (
             <>
               <span className="divider" />
-              <span>Editor: {article.editor}</span>
+              <span>Editor: <strong style={{ color: "var(--color-text)" }}>{article.editor}</strong></span>
             </>
           )}
           <span className="divider" />
@@ -190,6 +199,15 @@ export function ArticleContent({
           <span className="divider" />
           <span className="font-size-control" aria-label="Ukuran teks">
             <button type="button" onClick={() => changeFont(-1)} disabled={fontStep === 0} title="Perkecil teks">A-</button>
+            {fontStep !== 1 && (
+              <button
+                type="button"
+                onClick={() => changeFont(1 - fontStep)}
+                title="Reset ukuran teks normal"
+              >
+                {Math.round(FONT_SCALES[fontStep] * 100)}%
+              </button>
+            )}
             <button type="button" onClick={() => changeFont(1)} disabled={fontStep === FONT_SCALES.length - 1} title="Perbesar teks">A+</button>
           </span>
         </div>
@@ -274,6 +292,14 @@ export function ArticleContent({
             title="Salin Tautan"
           >
             Salin Link
+          </button>
+          <button
+            type="button"
+            className="share-btn share-copy"
+            onClick={() => window.print()}
+            title="Cetak atau Simpan Artikel sebagai PDF"
+          >
+            🖨️ Cetak / PDF
           </button>
         </div>
       </div>

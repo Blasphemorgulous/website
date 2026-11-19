@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { doc, updateDoc, increment } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import {
   CalendarEventData,
   getGoogleCalendarUrl,
@@ -22,6 +24,7 @@ export interface EventItem {
   notulensi?: string;
   templateFormat?: "standard" | "location_first";
   archived?: boolean;
+  attendees?: number;
   author: string;
   createdAt?: { seconds: number };
 }
@@ -33,6 +36,44 @@ interface EventModalProps {
 
 export function EventModal({ event, onClose }: EventModalProps) {
   const [toastMessage, setToastMessage] = useState("");
+  const [attendeesCount, setAttendeesCount] = useState(0);
+  const [hasRsvped, setHasRsvped] = useState(false);
+
+  useEffect(() => {
+    if (!event) return;
+    setAttendeesCount(event.attendees || 0);
+    try {
+      const raw = localStorage.getItem("event_rsvps");
+      const map = raw ? JSON.parse(raw) : {};
+      setHasRsvped(!!map[event.id]);
+    } catch {
+      setHasRsvped(false);
+    }
+  }, [event]);
+
+  const handleToggleRsvp = async () => {
+    if (!event) return;
+    const next = !hasRsvped;
+    setHasRsvped(next);
+    setAttendeesCount((c) => Math.max(0, c + (next ? 1 : -1)));
+    try {
+      const raw = localStorage.getItem("event_rsvps");
+      const map = raw ? JSON.parse(raw) : {};
+      if (next) map[event.id] = true;
+      else delete map[event.id];
+      localStorage.setItem("event_rsvps", JSON.stringify(map));
+    } catch {}
+
+    try {
+      await updateDoc(doc(db, "events", event.id), {
+        attendees: increment(next ? 1 : -1),
+      });
+      setToastMessage(next ? "Kehadiran kamu tercatat! Sampai jumpa di lokasi." : "Konfirmasi kehadiran dibatalkan.");
+      setTimeout(() => setToastMessage(""), 3000);
+    } catch (err) {
+      console.error("RSVP error:", err);
+    }
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -208,6 +249,25 @@ export function EventModal({ event, onClose }: EventModalProps) {
                 <p style={{ whiteSpace: "pre-wrap", color: "var(--color-text-secondary)", fontSize: "0.88rem", lineHeight: "1.6", margin: 0 }}>{event.notulensi}</p>
               </div>
             )}
+
+            {/* RSVP / Konfirmasi Kehadiran */}
+            <div style={{ marginTop: "1rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.8rem", flexWrap: "wrap", background: "var(--color-bg-elevated)", padding: "0.85rem 1rem", borderRadius: "var(--radius-md)", border: "1px solid var(--color-border)" }}>
+              <div>
+                <strong style={{ fontSize: "0.9rem", color: "var(--color-text)", display: "block" }}>
+                  Konfirmasi Kehadiran (RSVP)
+                </strong>
+                <span style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
+                  {attendeesCount > 0 ? `👥 ${attendeesCount} orang menyatakan ikut hadir` : "Jadilah yang pertama konfirmasi hadir"}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${hasRsvped ? "btn-secondary" : "btn-primary"}`}
+                onClick={handleToggleRsvp}
+              >
+                {hasRsvped ? "✓ Ikut Hadir (Batalkan)" : "✋ Saya Ikut Hadir"}
+              </button>
+            </div>
 
             {/* Add to Calendar Section */}
             <div className="calendar-actions-section">

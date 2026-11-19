@@ -96,6 +96,11 @@ export default function SubmitPage() {
   const [myArticles, setMyArticles] = useState<MyArticleItem[]>([]);
   const [myEvents, setMyEvents] = useState<MyEventItem[]>([]);
   const [loadingMine, setLoadingMine] = useState(false);
+  const [mineAuthorFilter, setMineAuthorFilter] = useState<string>("Semua");
+
+  // Daftar nama penulis & editor yang sudah terdaftar di database
+  const [knownAuthors, setKnownAuthors] = useState<string[]>([]);
+  const [knownEditors, setKnownEditors] = useState<string[]>([]);
 
   // Event specific states
   const [eventDate, setEventDate] = useState("");
@@ -278,18 +283,33 @@ export default function SubmitPage() {
     clearDraft();
   };
 
-  // Fetch partners list for event partner tag option
+  // Fetch partners list & daftar nama penulis/editor dari database
   useEffect(() => {
-    async function fetchPartners() {
+    async function fetchPartnersAndAuthors() {
       try {
-        const snap = await getDocs(collection(db, "collaborations"));
-        const list = snap.docs.map((d) => ({ id: d.id, name: d.data().name as string }));
+        const [partnerSnap, artSnap] = await Promise.all([
+          getDocs(collection(db, "collaborations")),
+          getDocs(collection(db, "articles")),
+        ]);
+        const list = partnerSnap.docs.map((d) => ({ id: d.id, name: d.data().name as string }));
         setPartnersList(list);
+
+        const authorMap = new Map<string, string>();
+        const editorMap = new Map<string, string>();
+        artSnap.docs.forEach((d) => {
+          const data = d.data();
+          const a = typeof data.author === "string" ? data.author.trim() : "";
+          const ed = typeof data.editor === "string" ? data.editor.trim() : "";
+          if (a && !authorMap.has(a.toLowerCase())) authorMap.set(a.toLowerCase(), a);
+          if (ed && !editorMap.has(ed.toLowerCase())) editorMap.set(ed.toLowerCase(), ed);
+        });
+        setKnownAuthors(Array.from(authorMap.values()).sort((x, y) => x.localeCompare(y, "id")));
+        setKnownEditors(Array.from(editorMap.values()).sort((x, y) => x.localeCompare(y, "id")));
       } catch (err) {
-        console.error("Error fetching partners:", err);
+        console.error("Error fetching partners/authors:", err);
       }
     }
-    fetchPartners();
+    fetchPartnersAndAuthors();
   }, []);
 
   const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -385,6 +405,13 @@ export default function SubmitPage() {
       }
 
       clearDraft();
+      if (author.trim()) {
+        setKnownAuthors((prev) =>
+          prev.some((a) => a.toLowerCase() === author.trim().toLowerCase())
+            ? prev
+            : [...prev, author.trim()].sort((x, y) => x.localeCompare(y, "id"))
+        );
+      }
       if (profile?.uid) fetchMySubmissions(profile.uid);
     } catch (error) {
       console.error("Error submitting article:", error);
@@ -609,12 +636,39 @@ export default function SubmitPage() {
               <input
                 id="author"
                 type="text"
+                list="known-authors-list"
                 className="form-input"
-                placeholder="Nama penulis..."
+                placeholder="Ketik atau pilih nama penulis..."
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 required
               />
+              <datalist id="known-authors-list">
+                {knownAuthors.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              {knownAuthors.length > 0 && (
+                <div style={{ marginTop: "0.45rem", display: "flex", flexWrap: "wrap", gap: "0.35rem", alignItems: "center" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
+                    Penulis terdaftar:
+                  </span>
+                  {knownAuthors.map((name) => {
+                    const active = author.trim().toLowerCase() === name.toLowerCase();
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => setAuthor(name)}
+                        className={`btn btn-sm ${active ? "btn-primary" : "btn-secondary"}`}
+                        style={{ padding: "0.18rem 0.55rem", fontSize: "0.75rem", borderRadius: "999px" }}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="form-group">
@@ -624,11 +678,17 @@ export default function SubmitPage() {
               <input
                 id="editor-name"
                 type="text"
+                list="known-editors-list"
                 className="form-input"
                 placeholder="Otomatis terisi Redaksi saat terbit..."
                 value={editorName}
                 onChange={(e) => setEditorName(e.target.value)}
               />
+              <datalist id="known-editors-list">
+                {knownEditors.map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
               <p className="form-hint" style={{ marginTop: "0.25rem", fontSize: "0.75rem", color: "var(--color-text-muted)" }}>
                 Kosongkan jika belum ada; otomatis diisi nama pengurus Redaksi yang menyetujui.
               </p>
@@ -1153,16 +1213,36 @@ export default function SubmitPage() {
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.8rem" }}>
               <div>
-                <h2 style={{ fontSize: "1.15rem", marginBottom: "0.8rem" }}>
-                  Artikel Saya ({myArticles.length})
-                </h2>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.6rem", marginBottom: "0.8rem" }}>
+                  <h2 style={{ fontSize: "1.15rem", margin: 0 }}>
+                    Artikel Saya ({myArticles.length})
+                  </h2>
+                  {Array.from(new Set(myArticles.map((a) => (a.author || "").trim()).filter(Boolean))).length > 1 && (
+                    <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Filter Penulis:</span>
+                      {["Semua", ...Array.from(new Set(myArticles.map((a) => (a.author || "").trim()).filter(Boolean)))].map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          onClick={() => setMineAuthorFilter(name)}
+                          className={`btn btn-sm ${mineAuthorFilter === name ? "btn-primary" : "btn-secondary"}`}
+                          style={{ padding: "0.2rem 0.6rem", fontSize: "0.76rem", borderRadius: "999px" }}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 {myArticles.length === 0 ? (
                   <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem" }}>
                     Kamu belum mengirim artikel dengan akun ini.
                   </p>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
-                    {myArticles.map((art) => {
+                    {myArticles
+                      .filter((art) => mineAuthorFilter === "Semua" || (art.author || "").trim() === mineAuthorFilter)
+                      .map((art) => {
                       const statusLabel =
                         art.status === "published"
                           ? "Terbit"
@@ -1200,6 +1280,7 @@ export default function SubmitPage() {
                               </span>
                               <h3 style={{ margin: "0.15rem 0", fontSize: "1.05rem" }}>{art.title}</h3>
                               <span style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
+                                {art.author ? `Penulis: ${art.author} • ` : ""}
                                 Kategori: {art.category}
                                 {art.submittedAt
                                   ? ` • Dikirim ${new Date(art.submittedAt.seconds * 1000).toLocaleDateString("id-ID", {

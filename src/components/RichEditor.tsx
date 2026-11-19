@@ -85,6 +85,50 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
     return <div className="rich-editor rich-editor-loading">Memuat editor...</div>;
   }
 
+  const toggleHeadingSingleLine = (level: 2 | 3) => {
+    editor
+      .chain()
+      .focus()
+      .command(({ tr, state, dispatch }) => {
+        const { $from, $to } = state.selection;
+        const parent = $from.parent;
+        if (!parent.isTextblock) return true;
+
+        const blockStart = $from.start();
+        let breakBefore: { from: number; to: number } | null = null;
+        let breakAfter: { from: number; to: number } | null = null;
+
+        parent.forEach((child, offset) => {
+          if (child.type.name === "hardBreak") {
+            const pos = blockStart + offset;
+            const endPos = pos + child.nodeSize;
+            if (endPos <= $from.pos) {
+              breakBefore = { from: pos, to: endPos };
+            } else if (pos >= $to.pos && !breakAfter) {
+              breakAfter = { from: pos, to: endPos };
+            }
+          }
+        });
+
+        if (dispatch && (breakBefore || breakAfter)) {
+          // Split setelah baris dulu agar offset sebelum tidak bergeser
+          if (breakAfter) {
+            const ba = breakAfter as { from: number; to: number };
+            tr.delete(ba.from, ba.to);
+            tr.split(ba.from);
+          }
+          if (breakBefore) {
+            const bb = breakBefore as { from: number; to: number };
+            tr.delete(bb.from, bb.to);
+            tr.split(bb.from);
+          }
+        }
+        return true;
+      })
+      .toggleHeading({ level })
+      .run();
+  };
+
   const setLink = () => {
     const prev = editor.getAttributes("link").href as string | undefined;
     const url = window.prompt("Alamat link (https://...)", prev || "https://");
@@ -152,11 +196,17 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
           <i>I</i>
         </Btn>
         <span className="rich-editor-sep" />
-        <Btn title="Judul" active={state?.h2} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>
+        <Btn title="Judul Sub-Bab" active={state?.h2} onClick={() => toggleHeadingSingleLine(2)}>
           Judul
         </Btn>
-        <Btn title="Sub-judul" active={state?.h3} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>
+        <Btn title="Sub-judul" active={state?.h3} onClick={() => toggleHeadingSingleLine(3)}>
           Sub-judul
+        </Btn>
+        <Btn
+          title="Kembalikan ke teks paragraf normal"
+          onClick={() => editor.chain().focus().setParagraph().run()}
+        >
+          Normal
         </Btn>
         <span className="rich-editor-sep" />
         <Btn title="Kutipan" active={state?.quote} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
