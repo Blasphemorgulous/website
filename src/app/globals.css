@@ -654,13 +654,14 @@ main {
 
 .article-source-list {
   margin: 0;
-  padding-left: 1.25rem;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
-.article-source-list li {
+.article-source-item {
   line-height: 1.6;
 }
 

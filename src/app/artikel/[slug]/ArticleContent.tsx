@@ -344,15 +344,17 @@ export function ArticleContent({
             <strong style={{ display: "block", marginBottom: items.length > 1 ? "0.5rem" : "0.25rem" }}>
               Sumber &amp; Referensi:
             </strong>
-            {items.length === 1 ? (
-              <p style={{ margin: 0 }}>{renderSourceItem(items[0])}</p>
-            ) : (
-              <ol className="article-source-list">
-                {items.map((item, idx) => (
-                  <li key={idx}>{renderSourceItem(item)}</li>
-                ))}
-              </ol>
-            )}
+            <div className="article-source-list">
+              {items.map((item, idx) =>
+                item.trim() === "" ? (
+                  <div key={idx} style={{ height: "0.5rem" }} />
+                ) : (
+                  <div key={idx} className="article-source-item">
+                    {renderSourceItem(item)}
+                  </div>
+                )
+              )}
+            </div>
           </div>
         );
       })()}

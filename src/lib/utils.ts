@@ -27,10 +27,13 @@ export function cleanExcerpt(text: string): string {
  */
 export function splitSources(raw?: string): string[] {
   if (!raw || !raw.trim()) return [];
-  return raw
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .flatMap((line) => line.split(/;\s+|\s+,\s+(?=https?:\/\/)/))
+  const normalized = raw.replace(/\r\n/g, "\n");
+  // Jika sudah dipisah manual dengan Enter (\n), ikuti persis barisnya tanpa memecah otomatis
+  if (normalized.includes("\n")) {
+    return normalized.split("\n");
+  }
+  return normalized
+    .split(/;\s+|\s+,\s+(?=https?:\/\/)/)
     .map((item) => item.trim())
     .filter(Boolean);
 }
