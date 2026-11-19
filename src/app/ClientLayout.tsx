@@ -107,6 +107,11 @@ function Header() {
           <a href="/submit" onClick={() => setMobileOpen(false)}>
             Tulis Artikel
           </a>
+          {user && (
+            <a href="/submit?tab=mine" onClick={() => setMobileOpen(false)}>
+              Tulisan Saya
+            </a>
+          )}
           {profile?.role === "editor" && (
             <a href="/admin" onClick={() => setMobileOpen(false)}>
               Admin
@@ -144,6 +149,7 @@ function Footer() {
           <a href="/">Beranda</a>
           <a href="/about">Tentang</a>
           <a href="/submit">Tulis Artikel</a>
+          <a href="/feed.xml" target="_blank" rel="noopener noreferrer">RSS</a>
         </div>
         <p className="footer-text">
           &copy; {new Date().getFullYear()} Maharakyat. Platform publikasi

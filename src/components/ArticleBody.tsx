@@ -78,18 +78,70 @@ export function parseInlineMarkdown(text: string): React.ReactNode[] {
   return parts;
 }
 
+export function headingId(text: string): string {
+  return text
+    .replace(/[*_`]|\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+export interface TocItem {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+export function extractHeadings(text: string): TocItem[] {
+  const items: TocItem[] = [];
+  const seen = new Map<string, number>();
+  for (const block of (text || "").replace(/\r\n/g, "\n").split(/\n\s*\n/)) {
+    const t = block.trim();
+    const m = t.match(/^(#{1,3})\s+(.+)$/);
+    if (!m || t.includes("\n")) continue;
+    const level = m[1].length === 3 ? 3 : 2;
+    const plain = m[2].replace(/\*\*|__|\*|_/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+    let id = headingId(m[2]) || "bagian";
+    const n = seen.get(id) || 0;
+    seen.set(id, n + 1);
+    if (n > 0) id = `${id}-${n}`;
+    items.push({ id, text: plain, level });
+  }
+  return items;
+}
+
 export function renderMarkdownBlocks(text: string): React.ReactNode {
   if (!text) return null;
   const blocks = text.replace(/\r\n/g, "\n").split(/\n\s*\n/);
+
+  const headings = extractHeadings(text);
+  let hIdx = 0;
 
   return blocks.map((block, idx) => {
     const trimmed = block.trim();
     if (!trimmed) return null;
 
+    const img = trimmed.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
+    if (img) {
+      return (
+        <figure key={idx} className="article-body-figure">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={img[2]} alt={img[1]} loading="lazy" />
+          {img[1] && <figcaption>{img[1]}</figcaption>}
+        </figure>
+      );
+    }
+
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) return <hr key={idx} />;
-    if (trimmed.startsWith("### ")) return <h3 key={idx}>{parseInlineMarkdown(trimmed.slice(4))}</h3>;
-    if (trimmed.startsWith("## ")) return <h2 key={idx}>{parseInlineMarkdown(trimmed.slice(3))}</h2>;
-    if (trimmed.startsWith("# ")) return <h2 key={idx}>{parseInlineMarkdown(trimmed.slice(2))}</h2>;
+    if (!trimmed.includes("\n") && /^#{1,3}\s/.test(trimmed)) {
+      const h = headings[hIdx++];
+      const level = trimmed.startsWith("###") ? 3 : 2;
+      const content = parseInlineMarkdown(trimmed.replace(/^#{1,3}\s+/, ""));
+      return level === 3
+        ? <h3 key={idx} id={h?.id}>{content}</h3>
+        : <h2 key={idx} id={h?.id}>{content}</h2>;
+    }
 
     if (trimmed.startsWith(">")) {
       const inner = trimmed

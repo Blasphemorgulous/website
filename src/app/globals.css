@@ -2796,3 +2796,92 @@ main {
   border-top: 1px solid var(--color-border);
   margin: var(--space-xl) 0;
 }
+
+/* --- Gambar di dalam artikel & editor --- */
+.article-detail-body .article-body-figure,
+.rich-editor-content img {
+  margin: var(--space-lg) 0;
+}
+.article-detail-body img,
+.rich-editor-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-md);
+  display: block;
+}
+.article-detail-body figcaption {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  margin-top: var(--space-xs);
+}
+.rich-editor-content img.ProseMirror-selectednode {
+  outline: 3px solid var(--color-primary);
+}
+
+/* --- Ukuran teks artikel (A- / A+) --- */
+.article-detail-body { font-size: calc(1.05rem * var(--article-scale, 1)); }
+.article-detail-body p,
+.article-detail-body li { font-size: calc(1rem * var(--article-scale, 1)); }
+.article-detail-body h2 { font-size: calc(1.4rem * var(--article-scale, 1)); }
+.article-detail-body h3 { font-size: calc(1.2rem * var(--article-scale, 1)); }
+
+.font-size-control { display: inline-flex; gap: 0.25rem; }
+.font-size-control button {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.5rem;
+  cursor: pointer;
+}
+.font-size-control button:hover:not(:disabled) { background: var(--color-primary); color: #fff; }
+.font-size-control button:disabled { opacity: 0.35; cursor: default; }
+
+/* --- Daftar isi & kata kunci artikel --- */
+.article-toc {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+  margin-bottom: var(--space-xl);
+  font-size: 0.9rem;
+}
+.article-toc strong { color: var(--color-text); }
+.article-toc ul { list-style: none; margin: var(--space-sm) 0 0; padding: 0; }
+.article-toc li { margin: 0.25rem 0; }
+.article-toc li.toc-sub { padding-left: var(--space-lg); }
+.article-toc a { color: var(--color-text-secondary); text-decoration: none; }
+.article-toc a:hover { color: var(--color-primary-light); }
+.article-detail-body h2, .article-detail-body h3 { scroll-margin-top: 90px; }
+
+.article-keywords { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: var(--space-xl); }
+.article-keywords a { text-decoration: none; }
+
+/* --- Urutan & badge beranda --- */
+.sort-pills { display: flex; justify-content: center; gap: 0.5rem; margin-top: var(--space-md); }
+.sort-pill {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+}
+.sort-pill.active { color: var(--color-text); border-bottom-color: var(--color-primary); }
+.badge-new {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}

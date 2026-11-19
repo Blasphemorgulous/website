@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { getReadingTime } from "@/lib/utils";
 import { CommentSection } from "@/components/CommentSection";
-import { ArticleBody } from "@/components/ArticleBody";
+import { ArticleBody, extractHeadings } from "@/components/ArticleBody";
 import { doc, updateDoc, increment } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -20,7 +20,10 @@ interface ArticleData {
   publishedAt: { seconds: number };
   upvotes?: number;
   downvotes?: number;
+  keywords?: string[];
 }
+
+const FONT_SCALES = [0.9, 1, 1.15, 1.3, 1.5];
 
 export function ArticleContent({
   article,
@@ -30,6 +33,21 @@ export function ArticleContent({
   relatedArticles?: ArticleData[];
 }) {
   const [toastMessage, setToastMessage] = useState("");
+  const [fontStep, setFontStep] = useState(1);
+  const headings = extractHeadings(article.body);
+
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("article_font_step"));
+      if (Number.isInteger(saved) && saved >= 0 && saved < FONT_SCALES.length) setFontStep(saved);
+    } catch {}
+  }, []);
+
+  const changeFont = (delta: number) => {
+    const next = Math.min(FONT_SCALES.length - 1, Math.max(0, fontStep + delta));
+    setFontStep(next);
+    try { localStorage.setItem("article_font_step", String(next)); } catch {}
+  };
   const [upvotes, setUpvotes] = useState(article.upvotes || 0);
   const [downvotes, setDownvotes] = useState(article.downvotes || 0);
   const [userArticleVote, setUserArticleVote] = useState<"up" | "down" | null>(null);
@@ -144,7 +162,10 @@ export function ArticleContent({
   };
 
   return (
-    <article className="article-detail animate-fade-in">
+    <article
+      className="article-detail animate-fade-in"
+      style={{ ["--article-scale" as string]: FONT_SCALES[fontStep] }}
+    >
       <div className="article-detail-header">
         <a
           href={`/kategori/${encodeURIComponent(article.category.toLowerCase())}`}
@@ -159,6 +180,11 @@ export function ArticleContent({
           <span>{formatDate(article.publishedAt)}</span>
           <span className="divider" />
           <span>{readTime} min baca</span>
+          <span className="divider" />
+          <span className="font-size-control" aria-label="Ukuran teks">
+            <button type="button" onClick={() => changeFont(-1)} disabled={fontStep === 0} title="Perkecil teks">A-</button>
+            <button type="button" onClick={() => changeFont(1)} disabled={fontStep === FONT_SCALES.length - 1} title="Perbesar teks">A+</button>
+          </span>
         </div>
       </div>
 
@@ -170,7 +196,30 @@ export function ArticleContent({
         />
       )}
 
+      {headings.length >= 3 && (
+        <nav className="article-toc" aria-label="Daftar isi">
+          <strong>Daftar Isi</strong>
+          <ul>
+            {headings.map((h) => (
+              <li key={h.id} className={h.level === 3 ? "toc-sub" : ""}>
+                <a href={`#${h.id}`}>{h.text}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       <ArticleBody text={article.body} />
+
+      {article.keywords && article.keywords.length > 0 && (
+        <div className="article-keywords">
+          {article.keywords.map((kw) => (
+            <a key={kw} href={`/?q=${encodeURIComponent(kw)}`} className="keyword-chip">
+              #{kw}
+            </a>
+          ))}
+        </div>
+      )}
 
       {article.source && (
         <div className="article-detail-source">

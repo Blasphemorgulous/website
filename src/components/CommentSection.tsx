@@ -25,8 +25,11 @@ interface CommentItem {
   body: string;
   upvotes?: number;
   downvotes?: number;
+  reports?: number;
   createdAt: { seconds: number };
 }
+
+const COMMENT_COOLDOWN_MS = 15_000;
 
 export function CommentSection({ articleSlug }: { articleSlug: string }) {
   const { profile } = useAuth();
@@ -45,8 +48,9 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
   const [replyBody, setReplyBody] = useState("");
   const [replySubmitting, setReplySubmitting] = useState(false);
 
-  // User votes tracking from localStorage
+  // User votes & reports tracking from localStorage
   const [userVotes, setUserVotes] = useState<Record<string, "up" | "down">>({});
+  const [reportedIds, setReportedIds] = useState<Record<string, boolean>>({});
 
   // Pre-fill name if logged in
   useEffect(() => {
@@ -56,17 +60,39 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     }
   }, [profile]);
 
-  // Load user comment votes from localStorage
+  // Load user comment votes & reports from localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem("comment_votes");
       if (saved) {
         setUserVotes(JSON.parse(saved));
       }
+      const savedRep = localStorage.getItem("comment_reports");
+      if (savedRep) {
+        setReportedIds(JSON.parse(savedRep));
+      }
     } catch (e) {
       console.error(e);
     }
   }, []);
+
+  const checkCooldown = (): string | null => {
+    try {
+      const last = Number(localStorage.getItem("last_comment_ts") || "0");
+      const diff = Date.now() - last;
+      if (diff < COMMENT_COOLDOWN_MS) {
+        const waitSec = Math.ceil((COMMENT_COOLDOWN_MS - diff) / 1000);
+        return `Tunggu ${waitSec} detik sebelum mengirim komentar lagi.`;
+      }
+    } catch {}
+    return null;
+  };
+
+  const stampCooldown = () => {
+    try {
+      localStorage.setItem("last_comment_ts", String(Date.now()));
+    } catch {}
+  };
 
   // Save votes to localStorage
   const saveVoteState = (commentId: string, voteType: "up" | "down" | null) => {
@@ -130,6 +156,12 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
       return;
     }
 
+    const waitMsg = checkCooldown();
+    if (waitMsg) {
+      setError(waitMsg);
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
@@ -144,6 +176,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
         downvotes: 0,
         createdAt: Timestamp.now(),
       });
+      stampCooldown();
       setBody("");
     } catch (err) {
       console.error("Error posting comment:", err);
@@ -158,6 +191,12 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     e.preventDefault();
     if (!replyAuthor.trim() || !replyBody.trim()) return;
 
+    const waitMsg = checkCooldown();
+    if (waitMsg) {
+      window.alert(waitMsg);
+      return;
+    }
+
     setReplySubmitting(true);
 
     try {
@@ -171,6 +210,7 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
         downvotes: 0,
         createdAt: Timestamp.now(),
       });
+      stampCooldown();
       setReplyBody("");
       setReplyTargetId(null);
     } catch (err) {
@@ -235,6 +275,24 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
     } catch (err) {
       console.error("Delete comment error:", err);
       window.alert("Gagal menghapus komentar.");
+    }
+  };
+
+  // Laporkan komentar spam / tidak pantas
+  const handleReportComment = async (commentId: string) => {
+    if (reportedIds[commentId]) return;
+    if (!window.confirm("Laporkan komentar ini ke Redaksi sebagai spam atau pelanggaran?")) return;
+    try {
+      await updateDoc(doc(db, "comments", commentId), {
+        reports: increment(1),
+      });
+      const next = { ...reportedIds, [commentId]: true };
+      setReportedIds(next);
+      try {
+        localStorage.setItem("comment_reports", JSON.stringify(next));
+      } catch {}
+    } catch (err) {
+      console.error("Report comment error:", err);
     }
   };
 
@@ -332,6 +390,14 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
               >
                 Balas
               </button>
+              <button
+                className="comment-action-btn"
+                onClick={() => handleReportComment(comment.id)}
+                disabled={!!reportedIds[comment.id]}
+                title="Laporkan komentar ke Redaksi"
+              >
+                {reportedIds[comment.id] ? "Dilaporkan" : "Laporkan"}
+              </button>
               {(profile?.role === "editor" ||
                 (!!comment.authorUid && comment.authorUid === profile?.uid)) && (
                 <button
@@ -340,6 +406,18 @@ export function CommentSection({ articleSlug }: { articleSlug: string }) {
                 >
                   Hapus
                 </button>
+              )}
+              {profile?.role === "editor" && (comment.reports || 0) > 0 && (
+                <span
+                  style={{
+                    fontSize: "0.75rem",
+                    color: "#f87171",
+                    fontWeight: 600,
+                    marginLeft: "0.3rem",
+                  }}
+                >
+                  ⚠️ {comment.reports} laporan
+                </span>
               )}
             </div>
 

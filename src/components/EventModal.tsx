@@ -21,6 +21,7 @@ export interface EventItem {
   partnerLogo?: string;
   notulensi?: string;
   templateFormat?: "standard" | "location_first";
+  archived?: boolean;
   author: string;
   createdAt?: { seconds: number };
 }

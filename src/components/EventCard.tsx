@@ -51,6 +51,14 @@ export function EventCard({ event, onClick }: EventCardProps) {
         <div className="event-card-date-bar">
           <span className="event-date-chip">{formattedDate}</span>
           <span className="event-time-chip">{event.time}</span>
+          {event.notulensi && (
+            <span
+              className="event-time-chip"
+              style={{ background: "rgba(34, 197, 94, 0.15)", color: "#4ade80", fontWeight: 600 }}
+            >
+              📝 Ada Notulensi
+            </span>
+          )}
         </div>
 
         <h3 className="event-card-title">{event.title}</h3>

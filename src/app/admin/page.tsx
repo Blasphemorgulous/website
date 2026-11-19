@@ -33,7 +33,19 @@ interface Article {
   status: ArticleStatus;
   keywords?: string[];
   source?: string;
+  revisionNote?: string;
+  upvotes?: number;
+  downvotes?: number;
   submittedAt: { seconds: number };
+}
+
+interface ReportedCommentItem {
+  id: string;
+  articleSlug: string;
+  author: string;
+  body: string;
+  reports: number;
+  createdAt?: { seconds: number };
 }
 
 const ARTICLE_CATEGORIES = [
@@ -58,6 +70,7 @@ interface EventAdminItem {
   description: string;
   notulensi?: string;
   coverImage?: string;
+  archived?: boolean;
   author: string;
   status: "pending" | "published" | "rejected";
   createdAt?: { seconds: number };
@@ -109,9 +122,18 @@ export default function AdminPage() {
   const { user, profile, loading } = useAuth();
   const router = useRouter();
 
-  const [section, setSection] = useState<"articles" | "collaborations" | "events">("articles");
+  const [section, setSection] = useState<"articles" | "collaborations" | "events" | "comments">("articles");
   const [articles, setArticles] = useState<Article[]>([]);
   const [eventsList, setEventsList] = useState<EventAdminItem[]>([]);
+  const [reportedComments, setReportedComments] = useState<ReportedCommentItem[]>([]);
+  const [stats, setStats] = useState({
+    pendingArticles: 0,
+    revisionArticles: 0,
+    publishedArticles: 0,
+    pendingEvents: 0,
+    reportedComments: 0,
+    topArticles: [] as { id: string; title: string; slug: string; score: number }[],
+  });
   const [fetching, setFetching] = useState(true);
   const [activeTab, setActiveTab] = useState<ArticleStatus>("pending");
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -199,14 +221,68 @@ export default function AdminPage() {
     }
   };
 
+  const fetchDashboardStats = async () => {
+    try {
+      const [artSnap, evSnap, comSnap] = await Promise.all([
+        getDocs(collection(db, "articles")),
+        getDocs(collection(db, "events")),
+        getDocs(collection(db, "comments")),
+      ]);
+
+      let pendingArticles = 0;
+      let revisionArticles = 0;
+      let publishedArticles = 0;
+      const publishedList: { id: string; title: string; slug: string; score: number }[] = [];
+
+      artSnap.docs.forEach((d) => {
+        const data = d.data();
+        if (data.status === "pending") pendingArticles++;
+        else if (data.status === "needs_revision") revisionArticles++;
+        else if (data.status === "published") {
+          publishedArticles++;
+          const score = (data.upvotes || 0) - (data.downvotes || 0);
+          publishedList.push({
+            id: d.id,
+            title: data.title || "",
+            slug: data.slug || "",
+            score,
+          });
+        }
+      });
+
+      publishedList.sort((a, b) => b.score - a.score);
+
+      const pendingEvents = evSnap.docs.filter((d) => d.data().status === "pending").length;
+      const repList = comSnap.docs
+        .map((d) => ({ id: d.id, ...d.data() }) as ReportedCommentItem)
+        .filter((c) => (c.reports || 0) > 0)
+        .sort((a, b) => (b.reports || 0) - (a.reports || 0));
+
+      setReportedComments(repList);
+      setStats({
+        pendingArticles,
+        revisionArticles,
+        publishedArticles,
+        pendingEvents,
+        reportedComments: repList.length,
+        topArticles: publishedList.slice(0, 3),
+      });
+    } catch (err) {
+      console.error("Error fetching dashboard stats:", err);
+    }
+  };
+
   useEffect(() => {
     if (profile?.role !== "editor") return;
+    fetchDashboardStats();
     if (section === "articles") {
       fetchArticles();
     } else if (section === "collaborations") {
       fetchCollaborators();
     } else if (section === "events") {
       fetchEvents();
+    } else if (section === "comments") {
+      setFetching(false);
     }
   }, [activeTab, profile, section]);
 
@@ -215,17 +291,21 @@ export default function AdminPage() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  const updateStatus = async (articleId: string, newStatus: ArticleStatus) => {
+  const updateStatus = async (articleId: string, newStatus: ArticleStatus, revisionNote?: string) => {
     try {
       const articleRef = doc(db, "articles", articleId);
       const updateData: Record<string, unknown> = { status: newStatus };
 
       if (newStatus === "published") {
         updateData.publishedAt = Timestamp.now();
+        updateData.revisionNote = "";
+      } else if (typeof revisionNote === "string") {
+        updateData.revisionNote = revisionNote.trim();
       }
 
       await updateDoc(articleRef, updateData);
       setArticles((prev) => prev.filter((a) => a.id !== articleId));
+      fetchDashboardStats();
 
       showToast(
         `Artikel berhasil diubah ke status: ${STATUS_LABELS[newStatus]}`,
@@ -234,6 +314,61 @@ export default function AdminPage() {
     } catch (error) {
       console.error("Error updating status:", error);
       showToast("Gagal mengubah status artikel.", "error");
+    }
+  };
+
+  const requestRevisionWithNote = async (article: Article) => {
+    const note = window.prompt(
+      "Tulis catatan revisi untuk penulis (misal: bagian yang perlu diperbaiki):",
+      article.revisionNote || ""
+    );
+    if (note === null) return;
+    await updateStatus(article.id, "needs_revision", note);
+  };
+
+  const handleToggleArchiveEvent = async (ev: EventAdminItem) => {
+    const nextArchived = !ev.archived;
+    try {
+      await updateDoc(doc(db, "events", ev.id), {
+        archived: nextArchived,
+      });
+      setEventsList((prev) =>
+        prev.map((item) => (item.id === ev.id ? { ...item, archived: nextArchived } : item))
+      );
+      showToast(
+        nextArchived
+          ? "Kegiatan dipindahkan ke tab Arsip & Notulensi."
+          : "Kegiatan dikembalikan ke daftar Mendatang.",
+        "success"
+      );
+    } catch (err) {
+      console.error("Error archiving event:", err);
+      showToast("Gagal mengubah status arsip kegiatan.", "error");
+    }
+  };
+
+  const handleDismissCommentReport = async (commentId: string) => {
+    try {
+      await updateDoc(doc(db, "comments", commentId), { reports: 0 });
+      setReportedComments((prev) => prev.filter((c) => c.id !== commentId));
+      fetchDashboardStats();
+      showToast("Laporan komentar diabaikan.", "success");
+    } catch (err) {
+      console.error("Dismiss report error:", err);
+      showToast("Gagal mengabaikan laporan.", "error");
+    }
+  };
+
+  const handleDeleteReportedComment = async (commentId: string) => {
+    if (!window.confirm("Hapus komentar terlapor ini?")) return;
+    try {
+      await deleteDoc(doc(db, "comments", commentId));
+      setReportedComments((prev) => prev.filter((c) => c.id !== commentId));
+      fetchDashboardStats();
+      showToast("Komentar terlapor berhasil dihapus.", "success");
+    } catch (err) {
+      console.error("Delete reported comment error:", err);
+      showToast("Gagal menghapus komentar.", "error");
     }
   };
 
@@ -418,29 +553,179 @@ export default function AdminPage() {
     <div className="admin-page animate-fade-in">
       <h1>Panel Redaksi</h1>
       <p className="admin-subtitle">
-        Kelola artikel, jadwal kegiatan, dan mitra kolaborasi Maharakyat.
+        Kelola artikel, jadwal kegiatan, komentar, dan mitra kolaborasi Maharakyat.
       </p>
 
+      {/* Dashboard Summary Cards */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+          gap: "0.8rem",
+          marginBottom: "1.2rem",
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setSection("articles");
+            setActiveTab("pending");
+          }}
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.9rem 1rem",
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Artikel Menunggu</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#fbbf24", marginTop: "0.2rem" }}>
+            {stats.pendingArticles}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSection("articles");
+            setActiveTab("needs_revision");
+          }}
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.9rem 1rem",
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Perlu Revisi</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "var(--color-text)", marginTop: "0.2rem" }}>
+            {stats.revisionArticles}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSection("articles");
+            setActiveTab("published");
+          }}
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.9rem 1rem",
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Artikel Terbit</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#4ade80", marginTop: "0.2rem" }}>
+            {stats.publishedArticles}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSection("events")}
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.9rem 1rem",
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Kegiatan Menunggu</div>
+          <div style={{ fontSize: "1.5rem", fontWeight: 800, color: "#fbbf24", marginTop: "0.2rem" }}>
+            {stats.pendingEvents}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSection("comments")}
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.9rem 1rem",
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ fontSize: "0.78rem", color: "var(--color-text-muted)" }}>Komentar Terlapor</div>
+          <div
+            style={{
+              fontSize: "1.5rem",
+              fontWeight: 800,
+              color: stats.reportedComments > 0 ? "#f87171" : "var(--color-text-secondary)",
+              marginTop: "0.2rem",
+            }}
+          >
+            {stats.reportedComments}
+          </div>
+        </button>
+      </div>
+
+      {stats.topArticles.length > 0 && (
+        <div
+          style={{
+            background: "var(--color-bg-card)",
+            border: "1px solid var(--color-border)",
+            borderRadius: "var(--radius-md)",
+            padding: "0.85rem 1.1rem",
+            marginBottom: "1.5rem",
+            fontSize: "0.85rem",
+          }}
+        >
+          <strong style={{ color: "var(--color-text)", marginRight: "0.6rem" }}>
+            🔥 Artikel Terpopuler (Skor Vote):
+          </strong>
+          {stats.topArticles.map((art, i) => (
+            <a
+              key={art.id}
+              href={`/artikel/${art.slug}`}
+              style={{
+                color: "var(--color-text-secondary)",
+                marginRight: "1rem",
+                textDecoration: "underline",
+                display: "inline-block",
+              }}
+            >
+              {i + 1}. {art.title} ({art.score >= 0 ? `+${art.score}` : art.score})
+            </a>
+          ))}
+        </div>
+      )}
+
       {/* Main Section Selector */}
-      <div className="admin-section-selector" style={{ marginBottom: "1.5rem" }}>
+      <div className="admin-section-selector" style={{ marginBottom: "1.5rem", display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
         <button
           className={`btn ${section === "articles" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSection("articles")}
-          style={{ marginRight: "0.5rem" }}
         >
           Kelola Artikel
         </button>
         <button
           className={`btn ${section === "events" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSection("events")}
-          style={{ marginRight: "0.5rem" }}
         >
           Kelola Kegiatan
         </button>
         <button
+          className={`btn ${section === "comments" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSection("comments")}
+        >
+          Komentar Terlapor {stats.reportedComments > 0 ? `(${stats.reportedComments})` : ""}
+        </button>
+        <button
           className={`btn ${section === "collaborations" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSection("collaborations")}
-          style={{ marginRight: "0.5rem" }}
         >
           Mitra &amp; Kolaborasi
         </button>
@@ -484,6 +769,22 @@ export default function AdminPage() {
                         {STATUS_LABELS[article.status]}
                       </span>
                     </div>
+
+                    {article.revisionNote && (
+                      <div
+                        style={{
+                          marginTop: "0.6rem",
+                          padding: "0.6rem 0.85rem",
+                          background: "rgba(245, 158, 11, 0.1)",
+                          border: "1px solid rgba(245, 158, 11, 0.35)",
+                          borderRadius: "var(--radius-sm)",
+                          fontSize: "0.83rem",
+                          color: "var(--color-text)",
+                        }}
+                      >
+                        <strong style={{ color: "#fbbf24" }}>Catatan Revisi:</strong> {article.revisionNote}
+                      </div>
+                    )}
 
                     {editingArticleId === article.id ? (
                       <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
@@ -578,9 +879,7 @@ export default function AdminPage() {
                         </button>
                         <button
                           className="btn btn-secondary btn-sm"
-                          onClick={() =>
-                            updateStatus(article.id, "needs_revision")
-                          }
+                          onClick={() => requestRevisionWithNote(article)}
                         >
                           Revisi
                         </button>
@@ -593,12 +892,20 @@ export default function AdminPage() {
                       </>
                     )}
                     {activeTab === "needs_revision" && (
-                      <button
-                        className="btn btn-success btn-sm"
-                        onClick={() => updateStatus(article.id, "published")}
-                      >
-                        Terbitkan
-                      </button>
+                      <>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => requestRevisionWithNote(article)}
+                        >
+                          Catatan Revisi
+                        </button>
+                        <button
+                          className="btn btn-success btn-sm"
+                          onClick={() => updateStatus(article.id, "published")}
+                        >
+                          Terbitkan
+                        </button>
+                      </>
                     )}
                     {activeTab === "rejected" && (
                       <button
@@ -758,6 +1065,14 @@ export default function AdminPage() {
                         {ev.notulensi ? "Edit Notulensi & Jam" : "+ Isi Notulensi / Ubah Jam"}
                       </button>
                     )}
+                    {ev.status === "published" && (
+                      <button
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => handleToggleArchiveEvent(ev)}
+                      >
+                        {ev.archived ? "Kembalikan ke Mendatang" : "Arsipkan Kegiatan"}
+                      </button>
+                    )}
                     {ev.status !== "published" && (
                       <button
                         className="btn btn-primary btn-sm"
@@ -771,6 +1086,83 @@ export default function AdminPage() {
                       onClick={() => handleDeleteEvent(ev.id)}
                     >
                       Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : section === "comments" ? (
+        /* SECTION: KOMENTAR TERLAPOR */
+        <div className="admin-comments-panel">
+          <h2>Moderasi Komentar Terlapor</h2>
+          <p style={{ color: "var(--color-text-secondary)", marginBottom: "1.5rem", fontSize: "0.9rem" }}>
+            Daftar komentar yang dilaporkan pembaca sebagai spam atau pelanggaran.
+          </p>
+
+          {reportedComments.length === 0 ? (
+            <div className="admin-empty">
+              <p>Tidak ada komentar yang dilaporkan saat ini.</p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+              {reportedComments.map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    background: "var(--color-bg-card)",
+                    border: "1px solid var(--color-border)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "1.1rem",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.6rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.8rem", flexWrap: "wrap" }}>
+                    <div>
+                      <strong style={{ color: "var(--color-text)" }}>{c.author}</strong>
+                      <span
+                        style={{
+                          marginLeft: "0.6rem",
+                          background: "rgba(239, 68, 68, 0.15)",
+                          color: "#f87171",
+                          padding: "0.15rem 0.55rem",
+                          borderRadius: "999px",
+                          fontSize: "0.75rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        ⚠️ {c.reports} laporan
+                      </span>
+                    </div>
+                    <a
+                      href={`/artikel/${c.articleSlug}`}
+                      style={{ fontSize: "0.8rem", color: "var(--color-primary-light)", textDecoration: "underline" }}
+                    >
+                      Lihat Artikel ↗
+                    </a>
+                  </div>
+
+                  <p style={{ margin: 0, color: "var(--color-text-secondary)", fontSize: "0.92rem", whiteSpace: "pre-wrap" }}>
+                    {c.body}
+                  </p>
+
+                  <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => handleDismissCommentReport(c.id)}
+                    >
+                      Abaikan Laporan
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => handleDeleteReportedComment(c.id)}
+                    >
+                      Hapus Komentar
                     </button>
                   </div>
                 </div>

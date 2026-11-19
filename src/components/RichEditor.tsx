@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
+import Image from "@tiptap/extension-image";
+import { uploadImageFile } from "@/lib/imageUpload";
 
 interface RichEditorProps {
   /** Markdown awal. Perubahan prop `resetKey` akan me-reset isi editor. */
@@ -20,6 +22,9 @@ interface RichEditorProps {
  * sehingga kompatibel dengan artikel lama.
  */
 export function RichEditor({ value, onChange, placeholder, resetKey }: RichEditorProps) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -38,6 +43,7 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
         },
       }),
       Markdown,
+      Image.configure({ inline: false, allowBase64: false }),
       Placeholder.configure({
         placeholder: placeholder || "Mulai menulis di sini...",
       }),
@@ -92,6 +98,22 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
       return;
     }
     editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+  };
+
+  const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    try {
+      const url = await uploadImageFile(file, 1000);
+      const alt = window.prompt("Keterangan gambar (opsional)", "") || "";
+      editor.chain().focus().setImage({ src: url, alt: alt.trim() }).run();
+    } catch {
+      window.alert("Upload gambar gagal. Coba lagi.");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const Btn = ({
@@ -150,6 +172,10 @@ export function RichEditor({ value, onChange, placeholder, resetKey }: RichEdito
         <Btn title="Sisipkan link" active={state?.link} onClick={setLink}>
           Link
         </Btn>
+        <Btn title="Sisipkan gambar" onClick={() => !uploading && fileRef.current?.click()}>
+          {uploading ? "Mengunggah..." : "Gambar"}
+        </Btn>
+        <input ref={fileRef} type="file" accept="image/*" onChange={handleImageFile} style={{ display: "none" }} />
       </div>
       <EditorContent editor={editor} />
     </div>

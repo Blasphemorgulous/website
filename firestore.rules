@@ -34,6 +34,30 @@ service cloud.firestore {
         && voteStep('downvotes');
     }
 
+    // Laporan komentar publik: HANYA menambah reports sebesar +1
+    function isReportOnlyUpdate() {
+      let before = resource.data.get('reports', 0);
+      let after = request.resource.data.get('reports', 0);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports'])
+        && after is int && after == before + 1;
+    }
+
+    // Penulis asli (yang login) memperbaiki artikelnya yang berstatus pending / needs_revision
+    function isAuthorRevisionUpdate() {
+      return request.auth != null
+        && resource.data.get('authorUid', '') != ''
+        && resource.data.authorUid == request.auth.uid
+        && (resource.data.status == 'pending' || resource.data.status == 'needs_revision')
+        && request.resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'title', 'excerpt', 'body', 'author', 'category',
+             'coverImage', 'source', 'keywords', 'status'
+           ])
+        && isStr(request.resource.data.title, 1, 200)
+        && isStr(request.resource.data.body, 1, 100000)
+        && isStr(request.resource.data.author, 1, 80);
+    }
+
     // Articles collection
     match /articles/{articleId} {
       allow read: if true;
@@ -54,8 +78,8 @@ service cloud.firestore {
                     && !('upvotes' in request.resource.data)
                     && !('downvotes' in request.resource.data);
 
-      // Editor bebas edit/ubah status; publik hanya boleh vote
-      allow update: if isEditor() || isVoteOnlyUpdate();
+      // Editor bebas edit/ubah status; penulis bisa kirim ulang revisi; publik hanya boleh vote
+      allow update: if isEditor() || isAuthorRevisionUpdate() || isVoteOnlyUpdate();
 
       allow delete: if isEditor()
                     || (request.auth != null && resource.data.get('authorUid', '') == request.auth.uid);
@@ -95,7 +119,7 @@ service cloud.firestore {
                     && request.resource.data.downvotes == 0
                     && uidMatches(request.resource.data);
 
-      allow update: if isVoteOnlyUpdate();
+      allow update: if isEditor() || isVoteOnlyUpdate() || isReportOnlyUpdate();
 
       // Editor, atau pemilik komentar (kalau komentar dibuat saat login)
       allow delete: if isEditor()

@@ -55,6 +55,7 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <link rel="icon" href="/logo-white.png" type="image/png" sizes="any" />
         <link rel="apple-touch-icon" href="/logo-white.png" />
+        <link rel="alternate" type="application/rss+xml" title="Maharakyat RSS Feed" href="/feed.xml" />
       </head>
       <body>
         <ClientLayout>{children}</ClientLayout>

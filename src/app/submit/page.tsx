@@ -1,11 +1,46 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import { collection, addDoc, getDocs, Timestamp } from "firebase/firestore";
+import {
+  collection,
+  addDoc,
+  getDocs,
+  query,
+  where,
+  doc,
+  updateDoc,
+  Timestamp,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/AuthContext";
 import { cleanExcerpt } from "@/lib/utils";
 import { RichEditor } from "@/components/RichEditor";
+import { compressImageToBase64, uploadToCloudHost } from "@/lib/imageUpload";
+
+interface MyArticleItem {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  body: string;
+  source?: string;
+  coverImage?: string;
+  keywords?: string[];
+  status: "pending" | "published" | "needs_revision" | "rejected";
+  revisionNote?: string;
+  submittedAt?: { seconds: number };
+}
+
+interface MyEventItem {
+  id: string;
+  title: string;
+  date: string;
+  time: string;
+  location: string;
+  status: "pending" | "published" | "rejected";
+}
+
+const DRAFT_STORAGE_KEY = "maharakyat_article_draft";
 
 const CATEGORIES = [
   "Opini",
@@ -29,62 +64,11 @@ function slugify(text: string): string {
     .trim();
 }
 
-function compressImageToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = document.createElement("img");
-      img.src = event.target?.result as string;
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 1200;
-        let width = img.width;
-        let height = img.height;
-        if (width > MAX_WIDTH) {
-          height = Math.round((height * MAX_WIDTH) / width);
-          width = MAX_WIDTH;
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/jpeg", 0.8));
-      };
-      img.onerror = (err) => reject(err);
-    };
-    reader.onerror = (err) => reject(err);
-  });
-}
-
-async function uploadToCloudHost(base64Data: string): Promise<string> {
-  try {
-    const res = await fetch(base64Data);
-    const blob = await res.blob();
-    const formData = new FormData();
-    formData.append("reqtype", "fileupload");
-    formData.append("fileToUpload", blob, `cover-${Date.now()}.jpg`);
-
-    const uploadRes = await fetch("https://catbox.moe/user/api.php", {
-      method: "POST",
-      body: formData,
-    });
-
-    const url = await uploadRes.text();
-    if (url && url.startsWith("https://files.catbox.moe/")) {
-      return url.trim();
-    }
-  } catch (err) {
-    console.warn("Cloud image upload error:", err);
-  }
-  throw new Error("upload-failed");
-}
-
 export default function SubmitPage() {
   const { profile } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [submitType, setSubmitType] = useState<"article" | "event">("article");
+  const [submitType, setSubmitType] = useState<"article" | "event" | "mine">("article");
 
   // Common & Article states
   const [author, setAuthor] = useState("");
@@ -97,6 +81,18 @@ export default function SubmitPage() {
   const [coverPreview, setCoverPreview] = useState<string>("");
   const [keywords, setKeywords] = useState<string[]>([]);
   const [keywordInput, setKeywordInput] = useState("");
+  const [draftSavedAt, setDraftSavedAt] = useState<string>("");
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
+  // Edit existing article state ("Tulisan Saya" -> Revisi / Pending)
+  const [editingArticleId, setEditingArticleId] = useState<string | null>(null);
+  const [editingRevisionNote, setEditingRevisionNote] = useState<string>("");
+  const [existingCoverUrl, setExistingCoverUrl] = useState<string>("");
+
+  // "Tulisan Saya" state
+  const [myArticles, setMyArticles] = useState<MyArticleItem[]>([]);
+  const [myEvents, setMyEvents] = useState<MyEventItem[]>([]);
+  const [loadingMine, setLoadingMine] = useState(false);
 
   // Event specific states
   const [eventDate, setEventDate] = useState("");
@@ -136,7 +132,144 @@ export default function SubmitPage() {
     if (profile?.name && !author) {
       setAuthor(profile.name);
     }
-  }, [profile]);
+  }, [profile, author]);
+
+  // Buka tab dari query ?tab=mine
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      if (tab === "mine" || tab === "event" || tab === "article") {
+        setSubmitType(tab);
+      }
+    }
+  }, []);
+
+  // Load draft otomatis dari localStorage saat pertama buka halaman
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.title) setTitle(parsed.title);
+        if (parsed.category) setCategory(parsed.category);
+        if (parsed.body) {
+          setBody(parsed.body);
+          setEditorResetKey((k) => k + 1);
+        }
+        if (parsed.source) setSource(parsed.source);
+        if (Array.isArray(parsed.keywords)) setKeywords(parsed.keywords);
+        if (parsed.savedAt) setDraftSavedAt(parsed.savedAt);
+      }
+    } catch {
+      // ignore corrupted draft
+    } finally {
+      setDraftLoaded(true);
+    }
+  }, []);
+
+  // Simpan draft otomatis ke localStorage saat mengetik (kecuali sedang mode edit revisi)
+  useEffect(() => {
+    if (!draftLoaded || editingArticleId || submitType !== "article") return;
+    const isEmpty = !title.trim() && !category && !body.trim() && !source.trim() && keywords.length === 0;
+    const timer = setTimeout(() => {
+      try {
+        if (isEmpty) {
+          localStorage.removeItem(DRAFT_STORAGE_KEY);
+          setDraftSavedAt("");
+        } else {
+          const savedAt = new Date().toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          localStorage.setItem(
+            DRAFT_STORAGE_KEY,
+            JSON.stringify({ title, category, body, source, keywords, savedAt })
+          );
+          setDraftSavedAt(savedAt);
+        }
+      } catch {
+        // ignore quota errors
+      }
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [title, category, body, source, keywords, draftLoaded, editingArticleId, submitType]);
+
+  const clearDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch { }
+    setTitle("");
+    setCategory("");
+    setBody("");
+    setEditorResetKey((k) => k + 1);
+    setSource("");
+    setCoverFile(null);
+    setCoverPreview("");
+    setExistingCoverUrl("");
+    setKeywords([]);
+    setKeywordInput("");
+    setDraftSavedAt("");
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  // Ambil daftar kiriman milik user yang login ("Tulisan Saya")
+  const fetchMySubmissions = async (uid: string) => {
+    setLoadingMine(true);
+    try {
+      const qArt = query(collection(db, "articles"), where("authorUid", "==", uid));
+      const snapArt = await getDocs(qArt);
+      const artList = snapArt.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      })) as MyArticleItem[];
+      artList.sort((a, b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0));
+      setMyArticles(artList);
+
+      const qEv = query(collection(db, "events"), where("authorUid", "==", uid));
+      const snapEv = await getDocs(qEv);
+      const evList = snapEv.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      })) as MyEventItem[];
+      setMyEvents(evList);
+    } catch (err) {
+      console.error("Error fetching user submissions:", err);
+    } finally {
+      setLoadingMine(false);
+    }
+  };
+
+  useEffect(() => {
+    if (profile?.uid) {
+      fetchMySubmissions(profile.uid);
+    } else {
+      setMyArticles([]);
+      setMyEvents([]);
+    }
+  }, [profile?.uid]);
+
+  const startEditMyArticle = (art: MyArticleItem) => {
+    setEditingArticleId(art.id);
+    setEditingRevisionNote(art.revisionNote || "");
+    setTitle(art.title);
+    setCategory(art.category);
+    setBody(art.body);
+    setEditorResetKey((k) => k + 1);
+    setSource(art.source || "");
+    setKeywords(art.keywords || []);
+    setCoverFile(null);
+    setExistingCoverUrl(art.coverImage || "");
+    setCoverPreview(art.coverImage || "");
+    setSubmitType("article");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelEditMyArticle = () => {
+    setEditingArticleId(null);
+    setEditingRevisionNote("");
+    setExistingCoverUrl("");
+    clearDraft();
+  };
 
   // Fetch partners list for event partner tag option
   useEffect(() => {
@@ -167,7 +300,7 @@ export default function SubmitPage() {
     setTimeout(() => setToast(null), 5000);
   };
 
-  // Submit Article
+  // Submit Article (Baru atau Kirim Ulang Revisi)
   const handleSubmitArticle = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -179,7 +312,7 @@ export default function SubmitPage() {
     setSubmitting(true);
 
     try {
-      let coverImageURL = "";
+      let coverImageURL = editingArticleId ? existingCoverUrl : "";
 
       if (coverFile) {
         try {
@@ -191,41 +324,59 @@ export default function SubmitPage() {
           setSubmitting(false);
           return;
         }
+      } else if (!coverPreview) {
+        coverImageURL = "";
       }
 
-      const slug = slugify(title) + "-" + Date.now().toString(36);
+      const cleanedKeywords = keywords.map((k) => k.toLowerCase().trim()).filter(Boolean);
 
-      await addDoc(collection(db, "articles"), {
-        title: title.trim(),
-        slug,
-        excerpt: cleanExcerpt(body),
-        body: body.trim(),
-        author: author.trim(),
-        authorUid: profile?.uid || "",
-        category,
-        coverImage: coverImageURL,
-        source: source.trim(),
-        keywords: keywords.map((k) => k.toLowerCase().trim()).filter(Boolean),
-        status: "pending",
-        submittedAt: Timestamp.now(),
-        publishedAt: null,
-      });
+      if (editingArticleId) {
+        await updateDoc(doc(db, "articles", editingArticleId), {
+          title: title.trim(),
+          excerpt: cleanExcerpt(body),
+          body: body.trim(),
+          author: author.trim(),
+          category,
+          coverImage: coverImageURL,
+          source: source.trim(),
+          keywords: cleanedKeywords,
+          status: "pending",
+        });
 
-      showToast(
-        "Artikel kamu berhasil dikirim! Redaksi akan meninjau sebelum dipublikasikan.",
-        "success"
-      );
+        showToast(
+          "Perbaikan artikel berhasil dikirim ulang ke Redaksi!",
+          "success"
+        );
+        setEditingArticleId(null);
+        setEditingRevisionNote("");
+        setExistingCoverUrl("");
+      } else {
+        const slug = slugify(title) + "-" + Date.now().toString(36);
 
-      setTitle("");
-      setCategory("");
-      setBody("");
-      setEditorResetKey((k) => k + 1);
-      setSource("");
-      setCoverFile(null);
-      setCoverPreview("");
-      setKeywords([]);
-      setKeywordInput("");
-      if (fileInputRef.current) fileInputRef.current.value = "";
+        await addDoc(collection(db, "articles"), {
+          title: title.trim(),
+          slug,
+          excerpt: cleanExcerpt(body),
+          body: body.trim(),
+          author: author.trim(),
+          authorUid: profile?.uid || "",
+          category,
+          coverImage: coverImageURL,
+          source: source.trim(),
+          keywords: cleanedKeywords,
+          status: "pending",
+          submittedAt: Timestamp.now(),
+          publishedAt: null,
+        });
+
+        showToast(
+          "Artikel kamu berhasil dikirim! Redaksi akan meninjau sebelum dipublikasikan.",
+          "success"
+        );
+      }
+
+      clearDraft();
+      if (profile?.uid) fetchMySubmissions(profile.uid);
     } catch (error) {
       console.error("Error submitting article:", error);
       showToast("Gagal mengirim artikel. Coba lagi nanti.", "error");
@@ -247,10 +398,10 @@ export default function SubmitPage() {
       endTimeType === "selesai"
         ? `${startTime} - s.d. Selesai`
         : endTimeType === "paham"
-        ? `${startTime} - s.d. Paham`
-        : endTimeType === "time"
-        ? `${startTime} - ${endTimeVal} WIB`
-        : `${startTime} - ${endTimeCustom.trim()}`;
+          ? `${startTime} - s.d. Paham`
+          : endTimeType === "time"
+            ? `${startTime} - ${endTimeVal} WIB`
+            : `${startTime} - ${endTimeCustom.trim()}`;
 
     setSubmitting(true);
 
@@ -303,6 +454,7 @@ export default function SubmitPage() {
       setCoverFile(null);
       setCoverPreview("");
       if (fileInputRef.current) fileInputRef.current.value = "";
+      if (profile?.uid) fetchMySubmissions(profile.uid);
     } catch (error) {
       console.error("Error submitting event:", error);
       showToast("Gagal mengirim postingan kegiatan. Coba lagi.", "error");
@@ -310,6 +462,8 @@ export default function SubmitPage() {
       setSubmitting(false);
     }
   };
+
+  const revisionCount = myArticles.filter((a) => a.status === "needs_revision").length;
 
   return (
     <div className="submit-page animate-fade-in">
@@ -321,28 +475,116 @@ export default function SubmitPage() {
       </div>
 
       {/* Submit Type Selector Tabs */}
-      <div className="submit-type-tabs" style={{ display: "flex", gap: "0.8rem", marginBottom: "1.5rem" }}>
+      <div className="submit-type-tabs" style={{ display: "flex", gap: "0.8rem", marginBottom: "1.5rem", flexWrap: "wrap" }}>
         <button
           type="button"
           className={`btn ${submitType === "article" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSubmitType("article")}
-          style={{ flex: 1 }}
+          style={{ flex: 1, minWidth: "140px" }}
         >
-          Tulis Artikel
+          {editingArticleId ? "Revisi Artikel" : "Tulis Artikel"}
         </button>
         <button
           type="button"
           className={`btn ${submitType === "event" ? "btn-primary" : "btn-secondary"}`}
           onClick={() => setSubmitType("event")}
-          style={{ flex: 1 }}
+          style={{ flex: 1, minWidth: "140px" }}
         >
           Posting Jadwal Kegiatan
+        </button>
+        <button
+          type="button"
+          className={`btn ${submitType === "mine" ? "btn-primary" : "btn-secondary"}`}
+          onClick={() => setSubmitType("mine")}
+          style={{ flex: 1, minWidth: "140px", position: "relative" }}
+        >
+          Tulisan Saya
+          {revisionCount > 0 && (
+            <span
+              style={{
+                marginLeft: "0.45rem",
+                background: "#f59e0b",
+                color: "#111",
+                borderRadius: "999px",
+                padding: "0.05rem 0.45rem",
+                fontSize: "0.72rem",
+                fontWeight: 700,
+              }}
+              title={`${revisionCount} naskah perlu revisi`}
+            >
+              {revisionCount} Revisi
+            </span>
+          )}
         </button>
       </div>
 
       {submitType === "article" ? (
         /* FORM ARTIKEL */
         <form onSubmit={handleSubmitArticle} className="submit-form">
+          {/* Banner Mode Revisi / Edit */}
+          {editingArticleId ? (
+            <div
+              style={{
+                background: "rgba(245, 158, 11, 0.12)",
+                border: "1px solid rgba(245, 158, 11, 0.4)",
+                borderRadius: "var(--radius-md)",
+                padding: "1rem 1.2rem",
+                marginBottom: "1.2rem",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.8rem", flexWrap: "wrap" }}>
+                <strong style={{ color: "#fbbf24", fontSize: "0.95rem" }}>
+                  ✏️ Mode Perbaikan / Revisi Naskah
+                </strong>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={cancelEditMyArticle}
+                >
+                  Batal Edit
+                </button>
+              </div>
+              {editingRevisionNote && (
+                <p style={{ margin: "0.5rem 0 0", fontSize: "0.88rem", color: "var(--color-text)", whiteSpace: "pre-wrap" }}>
+                  <strong>Catatan Redaksi:</strong> {editingRevisionNote}
+                </p>
+              )}
+            </div>
+          ) : (
+            draftSavedAt && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  background: "var(--color-bg-elevated)",
+                  border: "1px solid var(--color-border)",
+                  borderRadius: "var(--radius-sm)",
+                  padding: "0.5rem 0.85rem",
+                  marginBottom: "1rem",
+                  fontSize: "0.8rem",
+                  color: "var(--color-text-secondary)",
+                }}
+              >
+                <span>💾 Draft tersimpan otomatis ({draftSavedAt})</span>
+                <button
+                  type="button"
+                  onClick={clearDraft}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--color-primary-light)",
+                    cursor: "pointer",
+                    fontSize: "0.8rem",
+                    textDecoration: "underline",
+                  }}
+                >
+                  Bersihkan Draft
+                </button>
+              </div>
+            )
+          )}
+
           {/* Penulis */}
           <div className="form-group">
             <label className="form-label" htmlFor="author">
@@ -517,14 +759,16 @@ export default function SubmitPage() {
           >
             {submitting ? (
               <>
-                <div className="spinner" /> Mengirim Artikel...
+                <div className="spinner" /> {editingArticleId ? "Menyimpan Perbaikan..." : "Mengirim Artikel..."}
               </>
+            ) : editingArticleId ? (
+              "Kirim Ulang Perbaikan Artikel"
             ) : (
               "Kirim Artikel"
             )}
           </button>
         </form>
-      ) : (
+      ) : submitType === "event" ? (
         /* FORM JADWAL KEGIATAN */
         <form onSubmit={handleSubmitEvent} className="submit-form">
           {/* Pengirim */}
@@ -626,10 +870,10 @@ export default function SubmitPage() {
                   {endTimeType === "selesai"
                     ? `${startTime} - s.d. Selesai`
                     : endTimeType === "paham"
-                    ? `${startTime} - s.d. Paham`
-                    : endTimeType === "time"
-                    ? `${startTime} - ${endTimeVal} WIB`
-                    : `${startTime} - ${endTimeCustom}`}
+                      ? `${startTime} - s.d. Paham`
+                      : endTimeType === "time"
+                        ? `${startTime} - ${endTimeVal} WIB`
+                        : `${startTime} - ${endTimeCustom}`}
                 </strong>
               </p>
             </div>
@@ -847,6 +1091,176 @@ export default function SubmitPage() {
             )}
           </button>
         </form>
+      ) : (
+        /* TULISAN SAYA */
+        <div className="my-submissions-panel">
+          {!profile ? (
+            <div
+              style={{
+                background: "var(--color-bg-card)",
+                border: "1px solid var(--color-border)",
+                borderRadius: "var(--radius-md)",
+                padding: "2rem",
+                textAlign: "center",
+              }}
+            >
+              <h3 style={{ marginTop: 0 }}>Pantau Status Kiriman Kamu</h3>
+              <p style={{ color: "var(--color-text-secondary)", fontSize: "0.92rem", maxWidth: "480px", margin: "0.5rem auto 1.2rem" }}>
+                Masuk dengan akun Google untuk melihat status artikel dan jadwal kegiatan yang kamu kirimkan, membaca catatan revisi dari Redaksi, serta memperbaiki naskah.
+              </p>
+              <a href="/login" className="btn btn-primary">
+                Masuk dengan Google
+              </a>
+            </div>
+          ) : loadingMine ? (
+            <div style={{ textAlign: "center", padding: "2rem" }}>
+              <div className="spinner" style={{ margin: "0 auto" }} />
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.8rem" }}>
+              <div>
+                <h2 style={{ fontSize: "1.15rem", marginBottom: "0.8rem" }}>
+                  Artikel Saya ({myArticles.length})
+                </h2>
+                {myArticles.length === 0 ? (
+                  <p style={{ color: "var(--color-text-muted)", fontSize: "0.9rem" }}>
+                    Kamu belum mengirim artikel dengan akun ini.
+                  </p>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem" }}>
+                    {myArticles.map((art) => {
+                      const statusLabel =
+                        art.status === "published"
+                          ? "Terbit"
+                          : art.status === "needs_revision"
+                            ? "Perlu Revisi"
+                            : art.status === "rejected"
+                              ? "Ditolak"
+                              : "Menunggu Ditinjau";
+                      const statusClass =
+                        art.status === "published"
+                          ? "status-published"
+                          : art.status === "needs_revision"
+                            ? "status-revision"
+                            : art.status === "rejected"
+                              ? "status-rejected"
+                              : "status-pending";
+
+                      return (
+                        <div
+                          key={art.id}
+                          style={{
+                            background: "var(--color-bg-card)",
+                            border: "1px solid var(--color-border)",
+                            borderRadius: "var(--radius-md)",
+                            padding: "1.1rem 1.2rem",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: "0.6rem",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.8rem", flexWrap: "wrap" }}>
+                            <div>
+                              <span className={`status-badge ${statusClass}`} style={{ marginBottom: "0.35rem", display: "inline-block" }}>
+                                {statusLabel}
+                              </span>
+                              <h3 style={{ margin: "0.15rem 0", fontSize: "1.05rem" }}>{art.title}</h3>
+                              <span style={{ fontSize: "0.8rem", color: "var(--color-text-muted)" }}>
+                                Kategori: {art.category}
+                                {art.submittedAt
+                                  ? ` • Dikirim ${new Date(art.submittedAt.seconds * 1000).toLocaleDateString("id-ID", {
+                                    day: "numeric",
+                                    month: "short",
+                                    year: "numeric",
+                                  })}`
+                                  : ""}
+                              </span>
+                            </div>
+
+                            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                              {art.status === "published" && (
+                                <a href={`/artikel/${art.slug}`} className="btn btn-secondary btn-sm">
+                                  Lihat Artikel ↗
+                                </a>
+                              )}
+                              {(art.status === "needs_revision" || art.status === "pending") && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary btn-sm"
+                                  onClick={() => startEditMyArticle(art)}
+                                >
+                                  {art.status === "needs_revision" ? "✏️ Perbaiki & Kirim Ulang" : "Edit Naskah"}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {art.revisionNote && (
+                            <div
+                              style={{
+                                background: "rgba(245, 158, 11, 0.1)",
+                                border: "1px solid rgba(245, 158, 11, 0.35)",
+                                borderRadius: "var(--radius-sm)",
+                                padding: "0.75rem 0.95rem",
+                                fontSize: "0.86rem",
+                              }}
+                            >
+                              <strong style={{ color: "#fbbf24", display: "block", marginBottom: "0.25rem" }}>
+                                Catatan Revisi dari Redaksi:
+                              </strong>
+                              <p style={{ margin: 0, color: "var(--color-text)", whiteSpace: "pre-wrap" }}>
+                                {art.revisionNote}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {myEvents.length > 0 && (
+                <div>
+                  <h2 style={{ fontSize: "1.15rem", marginBottom: "0.8rem" }}>
+                    Jadwal Kegiatan Saya ({myEvents.length})
+                  </h2>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                    {myEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        style={{
+                          background: "var(--color-bg-card)",
+                          border: "1px solid var(--color-border)",
+                          borderRadius: "var(--radius-md)",
+                          padding: "0.95rem 1.2rem",
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: "0.8rem",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <div>
+                          <h4 style={{ margin: "0 0 0.2rem", fontSize: "0.98rem" }}>{ev.title}</h4>
+                          <span style={{ fontSize: "0.8rem", color: "var(--color-text-secondary)" }}>
+                            {ev.date} • {ev.time} • {ev.location}
+                          </span>
+                        </div>
+                        <span
+                          className={`status-badge ${ev.status === "published" ? "status-published" : "status-pending"
+                            }`}
+                        >
+                          {ev.status === "published" ? "Terbit" : "Menunggu Ditinjau"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {toast && (

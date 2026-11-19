@@ -23,6 +23,8 @@ interface Article {
   category: string;
   coverImage: string;
   keywords?: string[];
+  upvotes?: number;
+  downvotes?: number;
   publishedAt: { seconds: number };
 }
 
@@ -43,10 +45,19 @@ const CATEGORIES = [
 export default function HomePage() {
   const [articles, setArticles] = useState<Article[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [pastEvents, setPastEvents] = useState<EventItem[]>([]);
+  const [eventTab, setEventTab] = useState<"upcoming" | "archive">("upcoming");
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("Semua");
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [sortMode, setSortMode] = useState<"terbaru" | "populer">("terbaru");
+
+  // Pencarian dari link kata kunci artikel: /?q=kata
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setSearchQuery(q);
+  }, []);
 
   // Fetch articles & events
   useEffect(() => {
@@ -80,14 +91,12 @@ export default function HomePage() {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
-        const upcomingEvents = eventData.filter((ev) => {
+        const isUpcomingEvent = (ev: EventItem) => {
+          if (ev.archived) return false;
           if (!ev.date) return true;
           const timeStr = (ev.time || "").toLowerCase();
           const isSelesai = timeStr.includes("selesai") || timeStr.includes("s.d.") || timeStr.includes("paham");
-
-          // If event time is open-ended ("s.d. selesai", "s.d. paham", etc.), keep visible until admin manually manages it
           if (isSelesai) return true;
-
           try {
             const [y, m, d] = ev.date.split("-").map(Number);
             if (!y || !m || !d) return true;
@@ -96,10 +105,15 @@ export default function HomePage() {
           } catch {
             return true;
           }
-        });
+        };
+
+        const upcomingEvents = eventData.filter(isUpcomingEvent);
+        const archivedEvents = eventData.filter((ev) => !isUpcomingEvent(ev));
 
         upcomingEvents.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        archivedEvents.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
         setEvents(upcomingEvents);
+        setPastEvents(archivedEvents);
 
         // Check URL query param for shared event ?event=ID
         if (typeof window !== "undefined") {
@@ -130,7 +144,12 @@ export default function HomePage() {
 
   const searchLower = searchQuery.trim().toLowerCase();
 
-  const filteredArticles = articles.filter((article) => {
+  const score = (a: Article) => (a.upvotes || 0) - (a.downvotes || 0);
+  const isNew = (a: Article) =>
+    !!a.publishedAt && Date.now() / 1000 - a.publishedAt.seconds < 3 * 24 * 3600;
+
+  const filteredArticles = articles
+    .filter((article) => {
     const matchesCategory =
       activeCategory === "Semua" || article.category === activeCategory;
     const matchesSearch =
@@ -140,14 +159,22 @@ export default function HomePage() {
       article.author.toLowerCase().includes(searchLower) ||
       (article.keywords || []).some((kw) => kw.toLowerCase().includes(searchLower));
     return matchesCategory && matchesSearch;
-  });
+  })
+    .sort((a, b) =>
+      sortMode === "populer"
+        ? score(b) - score(a) || (b.publishedAt?.seconds || 0) - (a.publishedAt?.seconds || 0)
+        : (b.publishedAt?.seconds || 0) - (a.publishedAt?.seconds || 0)
+    );
+
+  const activeEventsSource = eventTab === "upcoming" ? events : pastEvents;
 
   const filteredEvents = searchLower === ""
-    ? events
-    : events.filter((ev) =>
+    ? activeEventsSource
+    : activeEventsSource.filter((ev) =>
         ev.title.toLowerCase().includes(searchLower) ||
         ev.location.toLowerCase().includes(searchLower) ||
-        (ev.description || "").toLowerCase().includes(searchLower)
+        (ev.description || "").toLowerCase().includes(searchLower) ||
+        (ev.notulensi || "").toLowerCase().includes(searchLower)
       );
 
   return (
@@ -159,13 +186,33 @@ export default function HomePage() {
         </p>
       </section>
 
-      {/* Agenda & Jadwal Kegiatan Mendatang Section */}
+      {/* Agenda & Jadwal Kegiatan Mendatang + Arsip Section */}
       <section className="agenda-section">
-        <div className="agenda-header">
-          <h2>Agenda &amp; Jadwal Kegiatan</h2>
-          <span className="agenda-subtitle">
-            Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP
-          </span>
+        <div className="agenda-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "0.8rem" }}>
+          <div>
+            <h2>Agenda &amp; Jadwal Kegiatan</h2>
+            <span className="agenda-subtitle">
+              {eventTab === "upcoming"
+                ? "Ketuk kegiatan untuk melihat detail, lokasi, dan simpan ke kalender HP"
+                : "Arsip kegiatan yang telah terlaksana beserta catatan notulensi"}
+            </span>
+          </div>
+          <div style={{ display: "flex", gap: "0.4rem" }}>
+            <button
+              type="button"
+              className={`category-pill ${eventTab === "upcoming" ? "active" : ""}`}
+              onClick={() => setEventTab("upcoming")}
+            >
+              Mendatang ({events.length})
+            </button>
+            <button
+              type="button"
+              className={`category-pill ${eventTab === "archive" ? "active" : ""}`}
+              onClick={() => setEventTab("archive")}
+            >
+              Arsip &amp; Notulensi ({pastEvents.length})
+            </button>
+          </div>
         </div>
 
         {filteredEvents.length === 0 ? (
@@ -182,6 +229,8 @@ export default function HomePage() {
             <p style={{ margin: 0, fontSize: "0.95rem" }}>
               {searchLower
                 ? "Tidak ada kegiatan yang cocok dengan pencarian."
+                : eventTab === "archive"
+                ? "Belum ada arsip kegiatan yang lewat."
                 : (<>Belum ada jadwal kegiatan mendatang. Punya agenda komunitas?{" "}
                     <a
                       href="/submit"
@@ -259,6 +308,21 @@ export default function HomePage() {
             </button>
           ))}
         </div>
+
+        <div className="sort-pills">
+          <button
+            className={`sort-pill ${sortMode === "terbaru" ? "active" : ""}`}
+            onClick={() => setSortMode("terbaru")}
+          >
+            Terbaru
+          </button>
+          <button
+            className={`sort-pill ${sortMode === "populer" ? "active" : ""}`}
+            onClick={() => setSortMode("populer")}
+          >
+            Terpopuler
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -295,6 +359,7 @@ export default function HomePage() {
                   <div className="article-card-header-meta">
                     <span className="article-card-category">
                       {article.category}
+                      {isNew(article) && <span className="badge-new">Baru</span>}
                     </span>
                     <span className="article-card-readtime">
                       {readTime} min baca

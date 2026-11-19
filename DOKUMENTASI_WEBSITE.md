@@ -26,21 +26,26 @@ Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh 
    - Watermark logo transparan di latar belakang halaman (.bg-watermark).
 2. Jadwal Kegiatan Komunitas (Agenda):
    - Menampilkan kegiatan komunitas Maharakyat yang sudah diterbitkan Redaksi.
-   - Auto-Hide Kegiatan Lewat: Kegiatan yang tanggalnya sudah berlalu otomatis disembunyikan dari beranda.
-   - Pengecualian Status Open-Ended: Kegiatan berwaktu "s.d. Selesai" atau "s.d. Paham" tidak disembunyikan otomatis (dikelola manual oleh Admin).
+   - Tab Mendatang vs Arsip & Notulensi: Kegiatan yang tanggalnya sudah berlalu (atau diarsipkan manual oleh Admin) otomatis pindah ke tab Arsip & Notulensi, lengkap dengan penanda "Ada Notulensi".
+   - Pengecualian Status Open-Ended: Kegiatan berwaktu "s.d. Selesai" atau "s.d. Paham" tetap tampil di tab Mendatang sampai diarsipkan Admin.
    - Integrasi Kalender: Pengunjung dapat menekan tombol "Simpan ke Kalender" (Google Calendar / Apple iCal / Download .ics).
    - Link Google Maps: Tombol langsung menuju lokasi kegiatan di Google Maps.
-3. Pencarian & Filter Kategori Artikel:
-   - Pencarian artikel secara real-time berdasarkan judul, deskripsi, atau nama penulis.
+3. Pencarian, Filter Kategori, & Urutan Artikel:
+   - Pencarian artikel secara real-time berdasarkan judul, deskripsi, kata kunci, atau nama penulis (termasuk melalui parameter URL `/?q=kata`).
    - Tab filter kategori artikel (Semua, Opini, Analisis, Berita, Edukasi, Budaya, Politik, dll).
+   - Pilihan urutan Terbaru atau Terpopuler (berdasarkan skor vote) serta badge "Baru" untuk artikel < 3 hari.
 
 ---
 
-### B. Halaman Kirim Tulisan & Kegiatan (/submit)
+### B. Halaman Kirim Tulisan, Kegiatan, & Tulisan Saya (/submit)
 1. Pengiriman Artikel:
-   - Form pengiriman naskah artikel oleh rakyat/kontributor.
-   - Kolom Judul, Kategori, Ringkasan, Isi Teks Utama, Nama Penulis, dan Gambar Sampul (Poster).
-2. Pengiriman Posting Kegiatan Komunitas:
+   - Form pengiriman naskah artikel oleh rakyat/kontributor (bisa anonim maupun login).
+   - Editor WYSIWYG (Tiptap): Tampilan saat menulis sama persis dengan artikel terbit (mendukung bold, italic, H2/H3, kutipan, daftar, link, dan sisipan gambar di tengah artikel).
+   - Draft Otomatis (Auto-Save): Naskah otomatis tersimpan di localStorage browser selama menulis agar tidak hilang bila tab tertutup.
+2. Tab Tulisan Saya (/submit?tab=mine):
+   - Penulis yang login dapat memantau status artikel & kegiatan yang dikirimnya (Menunggu Ditinjau, Perlu Revisi, Terbit, Ditolak).
+   - Menampilkan Catatan Revisi dari Redaksi dan tombol "Perbaiki & Kirim Ulang" untuk mengedit dan mengirim ulang naskah.
+3. Pengiriman Posting Kegiatan Komunitas:
    - Native Time Picker (<input type="time">): Mencegah kesalahan pengetikan jam tidak valid (seperti 25:00).
    - Opsi Jam Selesai Fleksibel:
      - s.d. Selesai -> Format: 08:00 - s.d. Selesai
@@ -56,28 +61,31 @@ Hak Cipta & Hak Milik: Maharakyat (Platform Publikasi Kolektif — Ditulis oleh 
 
 ### C. Halaman Detail Artikel (/artikel/[slug]) & Komentar Tree
 1. Tampilan Artikel:
-   - Format pembacaan nyaman dengan typography Inter & Outfit.
-   - Metadata penulis, tanggal terbit, kategori, dan tombol bagikan artikel.
+   - Format pembacaan nyaman dengan typography Inter & Outfit serta tombol pengatur ukuran teks (`A-` / `A+`).
+   - Daftar Isi (Table of Contents) otomatis untuk artikel dengan minimal 3 sub-judul (`H2`/`H3`).
+   - Tag / Kata Kunci (`#keyword`) di bawah artikel yang dapat diklik untuk mencari artikel serupa di beranda.
+   - Metadata penulis, tanggal terbit, kategori, upvote/downvote dengan penghitung skor, dan tombol bagikan artikel.
 2. Sistem Komentar Bertingkat (Reddit Style Tree):
    - Pengunjung / user terautentikasi dapat memberikan komentar utama atau membalas (reply) komentar user lain hingga beberapa kedalaman (nested replies).
-   - Indikator garis vertikal pembimbing struktur komentar.
-   - Nama penulis komentar terikat rapi di sebelah kanan avatar bundar merah (H).
-   - Hak Hapus Komentar: Pengguna hanya dapat menghapus komentar miliknya sendiri (atau dihapus oleh Admin Redaksi).
+   - Cooldown anti-spam 15 detik antar pengiriman komentar dan tombol "Laporkan" untuk menandai komentar spam/pelanggaran ke Redaksi.
+   - Hak Hapus Komentar: Pemilik komentar (saat login) dapat menghapus komentarnya selama belum dibalas; Admin Redaksi dapat menghapus komentar beserta seluruh balasannya.
 
 ---
 
 ### D. Panel Redaksi Admin (/admin)
-1. Akses Khusus Editor:
-   - Halaman /admin dilindungi sistem otorisasi. Hanya akun terdaftar dengan role editor di Firestore collection users yang dapat mengaksesnya.
+1. Akses Khusus Editor & Dashboard Ringkasan:
+   - Halaman /admin dilindungi sistem otorisasi (hanya role `editor`).
+   - Kartu statistik cepat (Artikel Menunggu, Perlu Revisi, Terbit, Kegiatan Menunggu, Komentar Terlapor) dan daftar Top 3 Artikel Terpopuler.
 2. Kelola Artikel:
    - Meninjau naskah masuk (Status: Pending / Menunggu Ditinjau).
-   - Mengubah status artikel: Terbitkan (Published), Minta Revisi, Tolak, atau Hapus.
+   - Mengubah status artikel: Terbitkan (Published), Minta Revisi (beserta pengisian Catatan Revisi untuk penulis), Tolak, atau Hapus.
    - Edit Artikel: Redaksi dapat langsung merevisi judul, kategori, isi (editor WYSIWYG), dan sumber lewat tombol Edit.
 3. Kelola Kegiatan:
    - Meninjau postingan kegiatan masuk dan menerbitkannya.
-   - Pengisian Notulensi / Catatan Kegiatan: Admin dapat mengisi teks notulensi hasil rapat/kegiatan yang akan tampil di modal rincian kegiatan.
-   - Edit Tanggal & Waktu: Admin dapat mengubah angka tanggal (YYYY-MM-DD) dan teks waktu secara langsung.
-4. Mitra & Kolaborasi:
+   - Pengisian Notulensi / Catatan Kegiatan, edit tanggal & waktu, serta tombol Arsipkan Kegiatan.
+4. Moderasi Komentar Terlapor:
+   - Meninjau komentar yang dilaporkan pembaca, mengabaikan laporan (reset), atau menghapus komentar.
+5. Mitra & Kolaborasi:
    - Menambah mitra/organisasi baru beserta logo mitra.
    - Menghapus mitra dari database.
 
