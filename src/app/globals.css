@@ -567,10 +567,22 @@ main {
 
 .article-detail-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-lg);
+  gap: var(--space-md) var(--space-lg);
   font-size: 0.875rem;
   color: var(--color-text-secondary);
+}
+
+.article-detail-meta .meta-stack {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.article-detail-meta .meta-label {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
 }
 
 .article-detail-meta .divider {

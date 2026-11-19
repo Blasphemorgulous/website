@@ -244,8 +244,8 @@ export function ArticleContent({
         </a>
         <h1 className="article-detail-title">{article.title}</h1>
         <div className="article-detail-meta">
-          <span>
-            Penulis:{" "}
+          <span className="meta-stack">
+            <span className="meta-label">Penulis:</span>
             <a
               href={`/?penulis=${encodeURIComponent(article.author)}`}
               style={{ color: "var(--color-text)", fontWeight: 600, textDecoration: "underline" }}
@@ -257,13 +257,16 @@ export function ArticleContent({
           {article.editor && (
             <>
               <span className="divider" />
-              <span>Editor: <strong style={{ color: "var(--color-text)" }}>{article.editor}</strong></span>
+              <span className="meta-stack">
+                <span className="meta-label">Editor:</span>
+                <strong style={{ color: "var(--color-text)" }}>{article.editor}</strong>
+              </span>
             </>
           )}
           <span className="divider" />
-          <span>{formatDate(article.publishedAt)}</span>
+          <span style={{ whiteSpace: "nowrap" }}>{formatDate(article.publishedAt)}</span>
           <span className="divider" />
-          <span>{readTime} min baca</span>
+          <span style={{ whiteSpace: "nowrap" }}>{readTime} min baca</span>
           <span className="divider" />
           <span className="font-size-control" aria-label="Ukuran teks">
             <button type="button" onClick={() => changeFont(-1)} disabled={fontStep === 0} title="Perkecil teks">A-</button>
